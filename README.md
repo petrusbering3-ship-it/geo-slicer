@@ -1,3 +1,15 @@
+# Geo Slicer
+
+Geo Slicer er [Bambu Studio](https://github.com/bambulab/BambuStudio) med en ekstra fane, der hedder **Geo**. Her kan du lave vaser, tekst, relieffer af billeder og enkle figurer og sætte dem direkte på pladen. Programmet starter i mørkt tema og har sin egen mappe til indstillinger, så det ikke rører en installeret Bambu Studio.
+
+Geo Slicer er et hobbyprojekt. Det er ikke lavet eller godkendt af Bambu Lab. Koden er under AGPL-3.0 ligesom Bambu Studio, se `LICENSE`. Ændringerne ligger i grenen `geo`, og `resources/web/geo/clipper.js` er Clipper af Angus Johnson og Timo (Boost-licens).
+
+Windows-versionen bygges under Actions, "Byg Geo Slicer".
+
+---
+
+Herunder er Bambu Studios egen tekst.
+
 ![image](https://user-images.githubusercontent.com/106916061/179006347-497d24c0-9bd6-45b7-8c49-d5cc8ecfe5d7.png)
 # BambuStudio
 Bambu Studio is a cutting-edge, feature-rich slicing software.  

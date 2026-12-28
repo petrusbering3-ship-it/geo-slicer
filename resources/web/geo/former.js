@@ -1,0 +1,10 @@
+/* Vaseværkstedet: tal -> r(vinkel, højde). Bruges både af siden og af Claude-connectoren. */
+(function (root) {
+  const PI = Math.PI, clamp = (v, a, b, d) => { v = Number(v); return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+  const PROFIL = { lige: () => 1, vase: t => 0.78 + 0.34 * Math.sin(PI * (0.12 + t * 1.08)) + 0.1 * t * t, skaal: t => 0.6 + 0.55 * Math.sqrt(t), timeglas: t => 1 - 0.3 * Math.sin(PI * t), toende: t => 0.8 + 0.25 * Math.sin(PI * t) };
+  const DEF = { form: "vase", hoejde: 100, diameter: 70, boelger: 9, dybde: 2, snoning: 0.15, krus: 0, lag: 0.2, bund: 4, kant: 3, boelgelag: 0, lagboelger: 3 };
+  function rens(p = {}) { return { form: PROFIL[p.form] ? p.form : DEF.form, hoejde: clamp(p.hoejde, 5, 300, DEF.hoejde), diameter: clamp(p.diameter, 15, 220, DEF.diameter), boelger: Math.round(clamp(p.boelger, 0, 40, DEF.boelger)), dybde: clamp(p.dybde, 0, 12, DEF.dybde), snoning: clamp(p.snoning, -2, 2, DEF.snoning), krus: clamp(p.krus, 0, 1.5, DEF.krus), lag: clamp(p.lag, 0.16, 0.28, DEF.lag), bund: Math.round(clamp(p.bund, 0, 12, DEF.bund)), kant: clamp(p.kant, 0, 8, DEF.kant), boelgelag: clamp(p.boelgelag, 0, 1.75, DEF.boelgelag), lagboelger: Math.round(clamp(p.lagboelger, 1, 8, DEF.lagboelger)) }; }
+  function radius(p) { const q = rens(p), f = PROFIL[q.form], R = q.diameter / 2, d = Math.min(q.dybde, R * 0.35); return (a, z) => { const t = Math.min(1, Math.max(0, z / q.hoejde)); return R * f(t) + d * Math.cos(q.boelger * (a + q.snoning * 2 * PI * t)) + q.krus * Math.sin(3 * q.boelger * a + 14 * t); }; }
+  function lav(E, p, tick) { const q = rens(p); if (q.bund < 1) q.bund = 1; return { p: q, model: E.vase(radius(q), { height: q.hoejde, layer: q.lag, w: 0.5, bottom: q.bund, brim: q.kant, steps: Math.max(180, Math.min(480, q.boelger * 24)), wave: q.boelgelag, waves: q.lagboelger }, tick) }; }
+  const api = { PROFIL: Object.keys(PROFIL), DEF, rens, radius, lav }; if (typeof module !== "undefined") module.exports = api; else root.Former = api;
+})(typeof self !== "undefined" ? self : this);

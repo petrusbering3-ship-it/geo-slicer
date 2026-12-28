@@ -1,4 +1,5 @@
 #include "MainFrame.hpp"
+#include "GeoPanel.hpp"
 #include "GLToolbar.hpp"
 #include <wx/panel.h>
 #include <wx/notebook.h>
@@ -1706,6 +1707,12 @@ void MainFrame::init_tabpanel()
         PERF_TRACE("startup.mainframe.filament_manager_page");
         m_web_device = new DeviceWebPage(m_tabpanel);
         m_tabpanel->AddPage(m_web_device, _L("Filament Manager"), std::string("tab_filament_active"), std::string("tab_filament_active"), false);
+    }
+
+    // Geo Slicer: last, so that no hard-coded tab index moves.
+    if (wxGetApp().is_editor()) {
+        m_geo = new GeoPanel(m_tabpanel);
+        m_tabpanel->AddPage(m_geo, "Geo", std::string("tab_geo_active"), std::string("tab_geo_active"), false);
     }
 
     if (m_plater) {

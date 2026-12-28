@@ -1,0 +1,18 @@
+# Builds Geo Slicer for Windows and keeps the zip as a download. Follows Bambu's own Windows steps.
+name: Byg Geo Slicer
+on:
+  push:
+    branches: [geo]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: geo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    uses: ./.github/workflows/build_check_cache.yml
+    with:
+      os: windows-latest
+      build-deps-only: false

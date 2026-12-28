@@ -2768,7 +2768,8 @@ bool GUI_App::confirm_mesh_paint_warning()
 void GUI_App::init_app_config()
 {
 	// Profiles for the alpha are stored into the PrusaSlicer-alpha directory to not mix with the current release.
-    SetAppName(SLIC3R_APP_KEY);
+    // Geo Slicer has its own data folder, so it never touches the settings of an installed Bambu Studio.
+    SetAppName(SLIC3R_APP_NAME);
 //	SetAppName(SLIC3R_APP_KEY "-alpha");
 //  SetAppName(SLIC3R_APP_KEY "-beta");
 //	SetAppDisplayName(SLIC3R_APP_NAME);
@@ -6462,6 +6463,9 @@ bool GUI_App::check_send_print_version_policy()
 
 void GUI_App::check_new_version(bool show_tips, int by_user)
 {
+    // Geo Slicer: Bambu's update server offers Bambu Studio, which would replace this program.
+    return;
+
     std::string platform = "windows";
 
 #ifdef __WINDOWS__

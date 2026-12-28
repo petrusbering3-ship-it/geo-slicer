@@ -93,6 +93,8 @@ protected:
     void on_dpi_changed(const wxRect& suggested_rect) override;
 };
 
+class GeoPanel;
+
 class MainFrame : public DPIFrame
 {
 #ifdef __APPLE__
@@ -431,6 +433,7 @@ public:
     CalibrationPanel*     m_calibration{ nullptr };
     DeviceWebPage*        m_web_device{ nullptr };
     WebViewPanel*         m_webview { nullptr };
+    GeoPanel*             m_geo { nullptr };
     PrinterWebView*       m_printer_view{nullptr};
     wxLogWindow*          m_log_window { nullptr };
     // BBS
