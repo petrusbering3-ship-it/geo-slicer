@@ -1,0 +1,115 @@
+{
+  "manifest_version": "0.3",
+  "name": "geo-slicer",
+  "display_name": "Geo Slicer",
+  "version": "0.4.0",
+  "description": "Styr Geo Slicer fra Claude: åbn modeller, ændr indstillinger, beregn, gem, og brug Geos egen slicer med bølgede lag.",
+  "author": {
+    "name": "Petrus"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server.js",
+        "${user_config.mapper}"
+      ],
+      "env": {
+        "PETRUS_UD": "${user_config.ud}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "program_status",
+      "description": "Se programmet"
+    },
+    {
+      "name": "program_aabn",
+      "description": "Åbn en model"
+    },
+    {
+      "name": "program_vase",
+      "description": "Sæt en vase på pladen"
+    },
+    {
+      "name": "program_ting",
+      "description": "Flyt, drej og fjern"
+    },
+    {
+      "name": "program_find_indstilling",
+      "description": "Søg i indstillinger"
+    },
+    {
+      "name": "program_indstil",
+      "description": "Ændr indstillinger"
+    },
+    {
+      "name": "program_profil",
+      "description": "Vælg profil"
+    },
+    {
+      "name": "program_beregn",
+      "description": "Beregn lag"
+    },
+    {
+      "name": "program_gem",
+      "description": "Gem fil"
+    },
+    {
+      "name": "find_modeller",
+      "description": "Find STL og 3MF"
+    },
+    {
+      "name": "skaer_model",
+      "description": "Skær en model"
+    },
+    {
+      "name": "lav_vase",
+      "description": "Lav en vase i én spiral"
+    },
+    {
+      "name": "vis_lag",
+      "description": "Se et lag"
+    },
+    {
+      "name": "vis_print",
+      "description": "Se hele printet"
+    },
+    {
+      "name": "tjek_fil",
+      "description": "Lad vagten tjekke en fil"
+    }
+  ],
+  "user_config": {
+    "mapper": {
+      "type": "directory",
+      "title": "Mapper med modeller",
+      "description": "Her må sliceren læse STL- og 3MF-filer",
+      "multiple": true,
+      "required": true,
+      "default": [
+        "${DOWNLOADS}"
+      ]
+    },
+    "ud": {
+      "type": "directory",
+      "title": "Mappe til færdige filer",
+      "description": "Her gemmer sliceren filerne til microSD-kortet",
+      "required": true,
+      "default": "${DOCUMENTS}"
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "win32",
+      "darwin",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}

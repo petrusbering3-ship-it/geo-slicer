@@ -1,0 +1,1 @@
+set -e; cd "$(dirname "$0")"; rm -rf dist; mkdir -p dist/m/node_modules; cp -r mcp/server.js mcp/manifest.json app dist/m/; for p in clipper-lib fflate; do cp -rL node_modules/$p dist/m/node_modules/; done; rm -rf dist/m/node_modules/clipper-lib/Documentation*; (cd dist/m && zip -qr "../Geo Slicer.mcpb" .); ls -la dist

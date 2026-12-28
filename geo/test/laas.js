@@ -1,0 +1,5 @@
+const E=require("../app/engine.js"),G=require("../app/gcode.js");
+const vol=t=>{let v=0;for(let i=0;i<t.length;i+=9){const a=t.subarray(i,i+9);v+=(a[0]*(a[4]*a[8]-a[5]*a[7])-a[1]*(a[3]*a[8]-a[5]*a[6])+a[2]*(a[3]*a[7]-a[4]*a[6]))/6}return v};
+for(const [navn,f,sc] of [["kasse","kasse",1],["cylinder","cylinder",1],["kugle","kugle",1],["kegle","kegle",1],["ring","ring",1.4]]) for(const v of [{},{lock:true},{lock:true,walls:3},{spots:[{x:8,y:0,z:12,r:7}]},{lock:true,spots:[{x:0,y:0,z:10,r:8}],bend:"boelge"},{lock:true,bend:"kuppel"}]){
+ const t=E.place(E.form(f),{scale:sc}); let b=v.bend?E.boej(t,v.bend,1.2,0):null; if(b&&b.amp<.15)b=null; const o={...E.DEF,...v}; const m=E.slice(b?b.tri:t,o); if(b)b.tilbage(m); const w=G.write(m,o),g=G.guard(w.gcode); let op=0,al=0; for(const l of m.layers)for(const i of l.items)if(i.type==="inner"){al++;if(i.op)op++}
+ console.log(navn,JSON.stringify(v),g.ok?"GODKENDT":g.bad.slice(0,2),w.stats.grams+" g",`laast ${op}/${al}`,"solid100: "+(vol(t)/1000*1.26).toFixed(1)+" g");}

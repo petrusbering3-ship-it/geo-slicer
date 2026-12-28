@@ -290,6 +290,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/I18N.hpp
     GUI/IconManager.cpp
     GUI/IconManager.hpp
+    GUI/GeoBridge.cpp
+    GUI/GeoBridge.hpp
     GUI/GeoPanel.cpp
     GUI/GeoPanel.hpp
     GUI/MainFrame.cpp

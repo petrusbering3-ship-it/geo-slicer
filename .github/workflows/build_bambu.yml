@@ -131,6 +131,12 @@ jobs:
           mkdir build
           cd build
           cmake .. -G "Visual Studio 18 2026" -A X64 -DBBL_RELEASE_TO_PUBLIC=1 -DBBL_INTERNAL_TESTING=0 -DCMAKE_PREFIX_PATH="${{ github.workspace }}\deps\build\BambuStudio_dep\usr\local" -DCMAKE_INSTALL_PREFIX="../install-dir" -DCMAKE_BUILD_TYPE=Release -DWIN10SDK_PATH="C:/Program Files (x86)/Windows Kits/10/Include/10.0.22000.0"
+          # Geo Slicer: compile our own files first, so that a mistake in them shows after minutes and not hours.
+          $src = "${{ github.workspace }}\src\slic3r\GUI"
+          $pch = (Get-ChildItem -Recurse -Filter cmake_pch.cxx | Where-Object { $_.FullName -match 'libslic3r_gui' } | Select-Object -First 1).FullName
+          $files = @($pch, "$src\GeoBridge.cpp", "$src\GeoPanel.cpp", "$src\MainFrame.cpp") | Where-Object { $_ }
+          & msbuild src\slic3r\libslic3r_gui.vcxproj /nologo /v:minimal /t:ClCompile /p:Configuration=Release /p:Platform=x64 /p:BuildProjectReferences=false "/p:SelectedFiles=$($files -join '%3B')" 2>&1 | Tee-Object -FilePath geo-tjek.txt
+          if (Select-String -Path geo-tjek.txt -Pattern '(GeoBridge|GeoPanel|MainFrame)\S*\(\d+.*error C' -Quiet) { exit 1 }
           cmake --build . --target install --config Release -- -m
 
       # Windows on ARM64/ARM64EC: VS 2022 generator (the arm runner has no VS
