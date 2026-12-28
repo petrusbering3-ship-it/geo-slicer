@@ -124,6 +124,14 @@ jobs:
           choco install nsis
           choco install pkgconfiglite
 
+      # Geo Slicer: Boost 1.84 can't be configured with the newest CMake on the runner (source_group error).
+      - name: Use CMake 4.2 on Windows
+        if: inputs.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check cmake==4.2.3
+          python -c "import cmake; print(cmake.CMAKE_BIN_DIR)" | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
+
       - name: Build slicer Win
         if: inputs.os == 'windows-latest'
         working-directory: ${{ github.workspace }}
