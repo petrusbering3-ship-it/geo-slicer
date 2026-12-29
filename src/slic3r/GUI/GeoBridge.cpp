@@ -288,7 +288,7 @@ json GeoBridge::handle(const json &req)
         return change_object(req);
     if (what == "fjern") {
         plater->take_snapshot(std::string("Remove object"));
-        plater->delete_object_from_model(object_index(req));
+        plater->remove(object_index(req)); // also takes it out of the list on the left
         return status();
     }
     if (what == "indstil")
