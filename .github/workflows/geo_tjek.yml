@@ -16,7 +16,7 @@ jobs:
           sparse-checkout: geo
       - uses: actions/download-artifact@v5
         with:
-          run-id: 52401728475
+          run-id: 52495531197
           github-token: ${{ github.token }}
           path: hent
       - name: Indhold
@@ -82,8 +82,12 @@ jobs:
           Get-ChildItem C:/geotest | ForEach-Object { "FIL $($_.Name) $($_.Length)" }
           Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);' -Name Mus -Namespace Geo
           function Klik($x, $y) { [Geo.Mus]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 1; [Geo.Mus]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120; [Geo.Mus]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
-          Klik 653 51; Start-Sleep 15; Skud 4
-          Klik 205 51; Start-Sleep 6; Skud 5
+          Klik 653 51; Start-Sleep 12; Klik 182 693; Start-Sleep 25; Skud 4
+          Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
           Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "LEVER webview $($_.Count)" }
           "LEVER $(-not $p.HasExited)"
           Get-ChildItem "$env:APPDATA/GeoSlicer" -ErrorAction SilentlyContinue | ForEach-Object { "DATA $($_.Name)" }
+          Stop-Process -Id $p.Id -Force; Start-Sleep 4
+          Remove-Item "$env:APPDATA/GeoSlicer" -Recurse -Force -ErrorAction SilentlyContinue
+          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 60; Skud 5
+          "LEVER guide $(-not $p.HasExited)"
