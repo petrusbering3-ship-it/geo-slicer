@@ -1,7 +1,7 @@
 var LangText={
 	"en": {
-		"t1": "Welcome to Bambu Studio",
-		"t2": "Bambu Studio will be setup in several steps. Let's start!",
+		"t1": "Welcome to Geo Slicer",
+		"t2": "Geo Slicer will be setup in several steps. Let's start!",
 		"t3": "User Agreement",
 		"t4": "Disagree",
 		"t5": "Agree",
@@ -270,8 +270,8 @@ var LangText={
 		"t407": "Decline"
 	},
 	"zh_CN": {
-		"t1": "欢迎使用Bambu Studio",
-		"t2": "Bambu Studio需要几步安装步骤，让我们开始吧！",
+		"t1": "欢迎使用Geo Slicer",
+		"t2": "Geo Slicer需要几步安装步骤，让我们开始吧！",
 		"t3": "用户使用协议",
 		"t4": "拒绝",
 		"t5": "同意",
@@ -557,7 +557,7 @@ var LangText={
 		"t407": "拒绝"
 	},
 	"ja_JP": {
-		"t1": "Bambu Studioへようこそ",
+		"t1": "Geo Slicerへようこそ",
 		"t2": "セットアップ",
 		"t3": "利用規約",
 		"t4": "同意しない",
@@ -726,8 +726,8 @@ var LangText={
 		"wk21": "今すぐ探索"
 	},
 	"it_IT": {
-		"t1": "Benvenuti allo Studio Bambu",
-		"t2": "Lo Studio Bambu verrà impostato in diversi passaggi. Iniziamo!",
+		"t1": "Benvenuti a Geo Slicer",
+		"t2": "Geo Slicer verrà impostato in diversi passaggi. Iniziamo!",
 		"t3": "Accordo dell'utente",
 		"t4": "Non accetto",
 		"t5": "Accetto",
@@ -895,8 +895,8 @@ var LangText={
 		"wk21": "Esplora ora"
 	},
 	"fr_FR": {
-		"t1": "Bienvenue chez Bambu Studio",
-		"t2": "Bambu Studio sera configuré en plusieurs étapes. Commençons !",
+		"t1": "Bienvenue chez Geo Slicer",
+		"t2": "Geo Slicer sera configuré en plusieurs étapes. Commençons !",
 		"t3": "Contrat d'utilisateur",
 		"t4": "Désaccord",
 		"t5": "Accord",
@@ -1064,8 +1064,8 @@ var LangText={
 		"wk21": "Explorer maintenant"
 	},
 	"de_DE": {
-		"t1": "Willkommen im Bambu Studio",
-		"t2": "Das Bambu Studio wird in mehreren Schritten eingerichtet. Lass uns anfangen!",
+		"t1": "Willkommen im Geo Slicer",
+		"t2": "Geo Slicer wird in mehreren Schritten eingerichtet. Lass uns anfangen!",
 		"t3": "Nutzervereinbarung",
 		"t4": "Nicht einverstanden",
 		"t5": "Einverstanden",
@@ -1402,8 +1402,8 @@ var LangText={
 		"wk21": "Fedezd fel most"
 	},
 	"es_ES": {
-		"t1": "Bienvenido a Bambu Studio",
-		"t2": "Bambu Studio se configurará en varios pasos. ¡Comencemos!",
+		"t1": "Bienvenido a Geo Slicer",
+		"t2": "Geo Slicer se configurará en varios pasos. ¡Comencemos!",
 		"t3": "Acuerdo de usuario",
 		"t4": "No estoy de acuerdo",
 		"t5": "Estoy de acuerdo",
@@ -1571,8 +1571,8 @@ var LangText={
 		"wk21": "Explorar ahora"
 	},
 	"sv_SE": {
-		"t1": "Välkommen till Bambu Studio",
-		"t2": "Bambu Studio kommer att ställas in i flera steg. Låt oss börja!",
+		"t1": "Välkommen till Geo Slicer",
+		"t2": "Geo Slicer kommer att ställas in i flera steg. Låt oss börja!",
 		"t3": "Användaravtal",
 		"t4": "Oenig",
 		"t5": "Enig",
@@ -1740,8 +1740,8 @@ var LangText={
 		"wk21": "Utforska nu"
 	},
 	"cs_CZ": {
-		"t1": "Vítejte v Bambu Studio",
-		"t2": "Bambu Studio bude nastaveno několika kroky. Začněme!",
+		"t1": "Vítejte v Geo Slicer",
+		"t2": "Geo Slicer bude nastaveno několika kroky. Začněme!",
 		"t3": "Uživatelská dohoda",
 		"t4": "Nesouhlasím",
 		"t5": "Souhlasím",
@@ -1888,8 +1888,8 @@ var LangText={
 		"wk21": "Prozkoumat nyní"
 	},
 	"nl_NL": {
-		"t1": "Welkom bij Bambu Studio",
-		"t2": "Bambu Studio wordt in verschillende stappen opgezet. Laten we beginnen!",
+		"t1": "Welkom bij Geo Slicer",
+		"t2": "Geo Slicer wordt in verschillende stappen opgezet. Laten we beginnen!",
 		"t3": "Gebruikersovereenkomst",
 		"t4": "Oneens",
 		"t5": "Akkoord",
@@ -2057,8 +2057,8 @@ var LangText={
 		"wk21": "Nu verkennen"
 	},
 	"uk_UA": {
-		"t1": "Вітаємо в Bambu Studio!",
-		"t2": "Для налаштування Bambu Studio необхідно пройти кілька етапів. Почнімо!",
+		"t1": "Вітаємо в Geo Slicer!",
+		"t2": "Для налаштування Geo Slicer необхідно пройти кілька етапів. Почнімо!",
 		"t3": "Угода користувача",
 		"t4": "Відмовитися",
 		"t5": "Прийняти",
@@ -2205,8 +2205,8 @@ var LangText={
 		"wk21": "Досліджуйте зараз"
 	},
 	"ru_RU": {
-		"t1": "Приветствуем в Bambu Studio!",
-		"t2": "Для настройка Bambu Studio необходимо пройти несколько этапов. Давайте начнём!",
+		"t1": "Приветствуем в Geo Slicer!",
+		"t2": "Для настройка Geo Slicer необходимо пройти несколько этапов. Давайте начнём!",
 		"t3": "Пользовательское соглашение",
 		"t4": "Отказаться",
 		"t5": "Принять",
@@ -2354,7 +2354,7 @@ var LangText={
 	},
 	"tr_TR": {
 		"t1": "Bambu Stüdyo'ya Hoş Geldiniz",
-		"t2": "Bambu Studio birkaç adımda kurulacaktır. Hadi başlayalım!",
+		"t2": "Geo Slicer birkaç adımda kurulacaktır. Hadi başlayalım!",
 		"t3": "Kullanıcı Sözleşmesi",
 		"t4": "Reddet",
 		"t5": "Onayla",
@@ -2501,8 +2501,8 @@ var LangText={
 		"wk21": "Şimdi Keşfet"
 	},
 	"pt_BR": {
-		"t1": "Bem-vindo ao Bambu Studio",
-		"t2": "Bambu Studio será configurado em algumas etapas. Vamos começar!",
+		"t1": "Bem-vindo ao Geo Slicer",
+		"t2": "Geo Slicer será configurado em algumas etapas. Vamos começar!",
 		"t3": "Termos de Uso",
 		"t4": "Discordo",
 		"t5": "Concordo",
@@ -2670,8 +2670,8 @@ var LangText={
 		"wk21": "Explore Agora"
 	},
 	"ko_KR": {
-		"t1": "Bambu Studio에 오신 것을 환영합니다",
-		"t2": "Bambu Studio는 몇 단계로 설정됩니다. 시작해 봅시다!",
+		"t1": "Geo Slicer에 오신 것을 환영합니다",
+		"t2": "Geo Slicer는 몇 단계로 설정됩니다. 시작해 봅시다!",
 		"t3": "사용자 계약",
 		"t4": "동의하지 않음",
 		"t5": "동의함",
@@ -2839,8 +2839,8 @@ var LangText={
 		"wk21": "지금 탐색"
 	},
 	"pl_PL": {
-		"t1": "Witamy w Bambu Studio",
-		"t2": "Konfiguracja Bambu Studio będzie realizowana w kilka etapach. Zaczynajmy!",
+		"t1": "Witamy w Geo Slicer",
+		"t2": "Konfiguracja Geo Slicer będzie realizowana w kilka etapach. Zaczynajmy!",
 		"t3": "Umowa Użytkownika",
 		"t4": "Nie zgadzam się",
 		"t5": "Zgadzam się",
