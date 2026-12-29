@@ -9,14 +9,14 @@ permissions:
 jobs:
   tjek:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
           sparse-checkout: geo
       - uses: actions/download-artifact@v5
         with:
-          run-id: 52495531197
+          run-id: 52536703356
           github-token: ${{ github.token }}
           path: hent
       - name: Indhold
@@ -45,7 +45,7 @@ jobs:
         run: |
           $d = "$env:APPDATA/GeoSlicer"; New-Item -ItemType Directory -Force "$d/system" | Out-Null
           Copy-Item "$env:MAPPE/resources/profiles/BBL*" "$d/system" -Recurse -Force
-          $k = [ordered]@{ header = "Geo Slicer"; app = [ordered]@{ language = "en"; region = "Others"; sync_system_preset = $false; show_hints = $false; show_splash_screen = $false; firstguide = @{}; filament_presets = @("Bambu PLA Basic @BBL A2L 0.4 nozzle") }; presets = [ordered]@{ printer = "Bambu Lab A2L 0.4 nozzle"; process = "0.20mm Standard @BBL A2L"; print = "0.20mm Standard @BBL A2L"; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle") }; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle"); models = @(@{ vendor = "BBL"; model = "Bambu Lab A2L"; nozzle_diameter = '"0.4"' }) }
+          $k = [ordered]@{ header = "Geo Slicer"; app = [ordered]@{ language = "en"; region = "Others"; sync_system_preset = $false; show_hints = $false; show_splash_screen = $false; firstguide = @{}; filament_presets = @("Bambu PLA Basic @BBL A2L 0.4 nozzle", "Bambu PLA Basic @BBL A2L 0.4 nozzle") }; presets = [ordered]@{ printer = "Bambu Lab A2L 0.4 nozzle"; process = "0.20mm Standard @BBL A2L"; print = "0.20mm Standard @BBL A2L"; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle", "Bambu PLA Basic @BBL A2L 0.4 nozzle") }; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle"); models = @(@{ vendor = "BBL"; model = "Bambu Lab A2L"; nozzle_diameter = '"0.4"' }) }
           $k.app.Remove("firstguide")
           [IO.File]::WriteAllText("$d/BambuStudio.conf", ($k | ConvertTo-Json -Depth 6) + "`n# MD5 checksum x`n")
           New-Item -ItemType Directory -Force C:/geotest | Out-Null
@@ -53,6 +53,7 @@ jobs:
           $t = "0 2 1 0 3 2 4 5 6 4 6 7 0 1 5 0 5 4 1 2 6 1 6 5 2 3 7 2 7 6 3 0 4 3 4 7".Split(" ")
           $s = "solid terning`n"; for ($i = 0; $i -lt 36; $i += 3) { $s += "facet normal 0 0 0`nouter loop`n"; 0..2 | ForEach-Object { $s += "vertex $($p[[int]$t[$i + $_]] -join ' ')`n" }; $s += "endloop`nendfacet`n" }
           [IO.File]::WriteAllText("C:/geotest/terning.stl", $s + "endsolid terning`n")
+          python geo/tjek.py lav
       - name: Start og styr
         shell: pwsh
         run: |
@@ -71,23 +72,25 @@ jobs:
           Vis status (Bro @{goer='status'})
           Vis profiler (Bro @{goer='profiler'; type='print'})
           Vis laast (Bro @{goer='indstil'; type='print'; vaerdier=@{post_process='x'}})
-          Vis aabn (Bro @{goer='aabn'; fil='C:\geotest\terning.stl'} 90)
-          Skud 2
-          Vis indstil (Bro @{goer='indstil'; type='print'; vaerdier=@{wall_loops=4}})
-          Vis beregn (Bro @{goer='beregn'})
-          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 3; $r = Bro @{goer='status'}; if ($r -match '"beregnet":true' -or $r -match 'INTET') { break } }
-          Vis beregnet $r
-          Skud 3
-          Vis gem (Bro @{goer='gem'; fil='C:\geotest\terning.gcode.3mf'} 60)
-          Get-ChildItem C:/geotest | ForEach-Object { "FIL $($_.Name) $($_.Length)" }
           Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);' -Name Mus -Namespace Geo
           function Klik($x, $y) { [Geo.Mus]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 1; [Geo.Mus]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120; [Geo.Mus]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
-          Klik 653 51; Start-Sleep 12; Klik 182 693; Start-Sleep 25; Skud 4
+          function Regn($n) { Vis "$n beregn" (Bro @{goer='beregn'}); for ($i = 0; $i -lt 50; $i++) { Start-Sleep 3; $r = Bro @{goer='status'}; if ($r -match '"beregnet":true' -or $r -match 'INTET') { break } }; Vis "$n" $r; Vis "$n gem" (Bro @{goer='gem'; fil="C:\geotest\$n.gcode.3mf"} 60); if (Test-Path "C:/geotest/$n.gcode.3mf") { python geo/tjek.py $n "C:/geotest/$n.gcode.3mf" } }
+          function Ryd { for ($i = 0; $i -lt 5 -and (Bro @{goer='status'}) -match '"nr":1'; $i++) { Bro @{goer='fjern'; nr=1} | Out-Null } }
+          function Ind($n) { Ryd; Vis "$n aabn" (Bro @{goer='aabn'; fil="C:\geotest\$n.stl"} 90) }
+          function Saet($v) { Vis indstil (Bro @{goer='indstil'; type='print'; vaerdier=$v}) }
+          Klik 300 520; Start-Sleep 3; Skud 2
+          Ind dome; Regn dome0; Saet @{axis_mode='auto'}; Regn dome1; Skud 3
+          Ind box; Regn box1; Saet @{axis_mode='waves'}; Regn box2; Skud 4
+          Ind table; Saet @{axis_mode='off'; enable_support=1; support_type='normal(auto)'; support_filament=2; support_interface_filament=2}; Regn farver; Skud 5
+          Ryd; Saet @{enable_support=0; support_filament=0; support_interface_filament=0}
+          Klik 60 50; Start-Sleep 2; Klik 93 50; Start-Sleep 3; Klik 598 92; Start-Sleep 12; Skud 6
+          [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 12; Skud 7; Vis vase (Bro @{goer='status'})
+          Regn vase; Skud 8
           Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
           Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "LEVER webview $($_.Count)" }
           "LEVER $(-not $p.HasExited)"
           Get-ChildItem "$env:APPDATA/GeoSlicer" -ErrorAction SilentlyContinue | ForEach-Object { "DATA $($_.Name)" }
           Stop-Process -Id $p.Id -Force; Start-Sleep 4
           Remove-Item "$env:APPDATA/GeoSlicer" -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 60; Skud 5
+          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 60; Skud 9
           "LEVER guide $(-not $p.HasExited)"
