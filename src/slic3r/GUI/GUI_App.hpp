@@ -779,8 +779,6 @@ public:
     virtual bool OnExceptionInMainLoop();
     // Calls wxLaunchDefaultBrowser if user confirms in dialog.
     bool            open_browser_with_warning_dialog(const wxString& url, int flags = 0);
-    // Geo Slicer: "open in slicer" links from a MakerWorld page. False if the address is not such a link.
-    bool            open_model_link(const std::string &link);
 #ifdef __APPLE__
     void            OSXStoreOpenFiles(const wxArrayString &files);
     // wxWidgets override to get an event on open files.

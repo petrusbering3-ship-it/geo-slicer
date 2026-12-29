@@ -1728,7 +1728,7 @@ void MainFrame::init_tabpanel()
 
     // Geo Slicer: last, so that no hard-coded tab index moves.
     if (wxGetApp().is_editor())
-        m_tabpanel->AddPage(new GeoMakerWorld(m_tabpanel), "MakerWorld", std::string("tab_makerworld_active"), std::string("tab_makerworld_active"), false);
+        m_tabpanel->AddPage(new GeoModels(m_tabpanel), _L("Models"), std::string("tab_models_active"), std::string("tab_models_active"), false);
 
     if (wxGetApp().is_editor() && m_geo_bridge == nullptr)
         m_geo_bridge = new GeoBridge();
@@ -2419,6 +2419,8 @@ wxBoxSizer* MainFrame::create_side_tools()
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_UPLOAD_GCODE));
             else if (m_print_select == eBambuConnect)
                 CallAfter([]() { geo_send_to_bambu_connect(); });
+            else if (m_print_select == eBambuStudio)
+                CallAfter([]() { geo_open_in_bambu_studio(); });
             else if (m_print_select == eExportSlicedFile)
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_EXPORT_SLICED_FILE));
             else if (m_print_select == eExportAllSlicedFile)
@@ -2594,6 +2596,19 @@ wxBoxSizer* MainFrame::create_side_tools()
                     this->Layout();
                     p->Dismiss();
                     });
+
+                // Geo Slicer: the real Bambu Studio has the login, the camera and the printer.
+                SideButton* bambu_studio_btn = new SideButton(p, _L("Print with Bambu Studio"), "");
+                bambu_studio_btn->SetCornerRadius(0);
+                bambu_studio_btn->Bind(wxEVT_BUTTON, [this, p](wxCommandEvent&) {
+                    m_print_btn->SetLabel(_L("Bambu Studio"));
+                    m_print_select = eBambuStudio;
+                    m_print_enable = get_enable_print_status();
+                    m_print_btn->Enable(m_print_enable);
+                    this->Layout();
+                    p->Dismiss();
+                    });
+                p->append_button(bambu_studio_btn);
 
                 // Geo Slicer: Bambu Lab's way for prints from other slicers.
                 SideButton* bambu_connect_btn = new SideButton(p, _L("Print with Bambu Connect"), "");
@@ -2784,7 +2799,7 @@ bool MainFrame::get_enable_print_status()
             enable = false;
         enable = enable && !is_all_plates;
     }
-    else if (m_print_select == eExportSlicedFile || m_print_select == eBambuConnect)
+    else if (m_print_select == eExportSlicedFile || m_print_select == eBambuConnect || m_print_select == eBambuStudio)
     {
         if (!current_plate->is_slice_result_ready_for_export())
         {

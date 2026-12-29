@@ -3425,8 +3425,13 @@ void TabPrint::build()
         optgroup = page->new_optgroup(L("Curved layers"), L"param_layer_height");
         optgroup->append_single_option_line("axis_mode");
         optgroup->append_single_option_line("axis_bend");
+        optgroup->append_single_option_line("axis_waves");
         optgroup->append_single_option_line("axis_max_angle");
         optgroup->append_single_option_line("axis_direction");
+        optgroup->append_single_option_line("axis_start");
+        optgroup->append_single_option_line("axis_end");
+        optgroup->append_single_option_line("axis_thickness");
+        optgroup->append_single_option_line("axis_step");
         // Object pages drop every line they do not know, and that code cannot handle a line without an option.
         if (m_type == Preset::TYPE_PRINT) {
             Line line = { "", "" };
@@ -3438,8 +3443,10 @@ void TabPrint::build()
                 button->SetCornerRadius(FromDIP(12));
                 button->SetToolTip(_L("Looks at the model on the plate and tells how much curved layers would help."));
                 button->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { geo_detect_axis(this); });
-                auto *sizer = new wxBoxSizer(wxHORIZONTAL);
-                sizer->Add(button, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(4));
+                // A live picture of the layers, cut through the middle of the model.
+                auto *sizer = new wxBoxSizer(wxVERTICAL);
+                sizer->Add(new GeoAxisPreview(parent), 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(4));
+                sizer->Add(button, 0, wxLEFT, FromDIP(4));
                 return sizer;
             };
             optgroup->append_line(line);

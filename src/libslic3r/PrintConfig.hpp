@@ -1160,7 +1160,12 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionEnum<AxisMode>,      axis_mode))
     ((ConfigOptionFloat,               axis_bend))
     ((ConfigOptionFloat,               axis_max_angle))
-    ((ConfigOptionFloat,               axis_direction))
+    ((ConfigOptionFloat,               axis_direction))\
+    ((ConfigOptionFloat,               axis_start))\
+    ((ConfigOptionFloat,               axis_end))\
+    ((ConfigOptionInt,                 axis_waves))\
+    ((ConfigOptionPercent,             axis_thickness))\
+    ((ConfigOptionFloat,               axis_step))
     ((ConfigOptionBool,                flush_into_objects))
     // BBS
     ((ConfigOptionBool,                flush_into_infill))

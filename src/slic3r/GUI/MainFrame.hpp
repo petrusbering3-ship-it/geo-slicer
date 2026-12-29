@@ -286,7 +286,8 @@ public:
         ePrintMultiMachine   = 9,
         eSendMultiApp        = 10,
         eSendMultiAppAll     = 11,
-        eBambuConnect        = 12
+        eBambuConnect        = 12,
+        eBambuStudio         = 13
     };
 
     void update_layout();

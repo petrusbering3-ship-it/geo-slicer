@@ -234,6 +234,10 @@ size_t GeoBridge::load_model(const fs::path &file, bool spiral, double waves)
                 conf.set_key_value("axis_bend", new ConfigOptionFloat(std::min(waves, 1.75)));
                 conf.set_key_value("axis_max_angle", new ConfigOptionFloat(10.));
                 conf.set_key_value("axis_direction", new ConfigOptionFloat(0.));
+                conf.set_key_value("axis_start", new ConfigOptionFloat(0.));
+                conf.set_key_value("axis_end", new ConfigOptionFloat(0.));
+                conf.set_key_value("axis_waves", new ConfigOptionInt(0));
+                conf.set_key_value("axis_thickness", new ConfigOptionPercent(35));
             }
             tab->load_config(conf);
         }

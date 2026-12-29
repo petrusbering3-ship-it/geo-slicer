@@ -1072,9 +1072,11 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
         toggle_field(el, have_prime_tower || config->opt_bool("flush_into_infill")); // Geo Slicer: they also work together with the infill
 
     const AxisMode axis_mode = config->opt_enum<AxisMode>("axis_mode");
-    for (auto el : {"axis_bend", "axis_max_angle"})
+    for (auto el : {"axis_bend", "axis_max_angle", "axis_start", "axis_thickness", "axis_step"})
         toggle_line(el, axis_mode != AxisMode::Off);
     toggle_line("axis_direction", axis_mode == AxisMode::Waves || axis_mode == AxisMode::Tilt);
+    toggle_line("axis_waves", axis_mode == AxisMode::Waves);
+    toggle_line("axis_end", axis_mode == AxisMode::Waves || axis_mode == AxisMode::Dome || axis_mode == AxisMode::Tilt);
 
     bool have_avoid_crossing_perimeters = config->opt_bool("reduce_crossing_wall");
     toggle_line("max_travel_detour_distance", have_avoid_crossing_perimeters);

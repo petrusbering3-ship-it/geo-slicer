@@ -2138,6 +2138,11 @@ AxisSettings PrintObject::axis_settings() const
     out.bend      = m_config.axis_bend.value;
     out.max_angle = m_config.axis_max_angle.value;
     out.direction = m_config.axis_direction.value;
+    out.start     = m_config.axis_start.value;
+    out.end       = m_config.axis_end.value;
+    out.waves     = m_config.axis_waves.value;
+    out.thickness = m_config.axis_thickness.value / 100.;
+    out.step      = m_config.axis_step.value;
     return out;
 }
 

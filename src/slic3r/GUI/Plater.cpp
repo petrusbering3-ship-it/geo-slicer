@@ -20534,9 +20534,9 @@ void Plater::priv::on_action_print_plate(SimpleEvent&)
 
     if (!wxGetApp().check_send_print_version_policy()) return;
 
-    // Geo Slicer: without Bambu Lab's network plugin, Bambu Connect is the way to the printer.
+    // Geo Slicer: without Bambu Lab's network plugin, the real Bambu Studio is the way to the printer.
     if (wxGetApp().getAgent() == nullptr && !q->only_gcode_mode()) {
-        geo_send_to_bambu_connect();
+        geo_open_in_bambu_studio();
         return;
     }
 

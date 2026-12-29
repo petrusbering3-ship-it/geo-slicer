@@ -29,6 +29,11 @@ struct AxisSettings
     double bend      = 1.5;  // mm, the most a layer may leave its flat height
     double max_angle = 10.;  // degrees, the steepest a layer may get
     double direction = 0.;   // degrees, for waves and tilt
+    double start     = 0.;   // mm, layers below stay flat. Never less than FLAT_BOTTOM
+    double end       = 0.;   // mm, layers above are flat again, for waves, dome and tilt. 0 is the top of the model
+    int    waves     = 0;    // whole waves across the model. 0 chooses by size
+    double thickness = 0.35; // how much thicker or thinner a layer may get, at most MAX_THICKNESS
+    double step      = 1.;   // mm, the length of the straight pieces that a curved line is made of
 };
 
 class AxisField
@@ -60,6 +65,8 @@ public:
     double flat(double x, double y, double z) const;       // real height -> flat height
     double stretch(double x, double y, double L) const;    // local layer height / flat layer height
     bool   bends(double L) const { return active() && weight(L) != 0.; } // false where the layer is flat
+    double step() const { return m_step; }
+    double height() const { return m_height; }
     // No layer up to L reaches higher than this, anywhere.
     double clear(double L) const { return active() ? L + rise() * weight(L) : L; }
 
@@ -79,7 +86,7 @@ private:
     double             m_x0 = 0., m_y0 = 0., m_x1 = 0., m_y1 = 0., m_height = 0.;
     double             m_cx = 0., m_cy = 0., m_ca = 1., m_sa = 0., m_half = 1., m_radius = 1., m_k = 1.;
     double             m_from = 0., m_span = 1., m_to = 0.; // the weight rises from m_from over m_span, and falls to 0 at m_to
-    double             m_cell = 1.;
+    double             m_cell = 1., m_step = 1.;
     int                m_nx = 0, m_ny = 0;
     std::vector<float> m_grid;
 };

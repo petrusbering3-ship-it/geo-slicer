@@ -7678,7 +7678,7 @@ void PrintConfigDef::init_fff_params()
     def->sidetext = "\u00b0";
     def->min = 1;
     def->max = 15;
-    def->mode = comSimple;
+    def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(10));
 
     def = this->add("axis_direction", coFloat);
@@ -7688,8 +7688,57 @@ void PrintConfigDef::init_fff_params()
     def->sidetext = "\u00b0";
     def->min = 0;
     def->max = 360;
-    def->mode = comSimple;
+    def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("axis_waves", coInt);
+    def->label = L("Number of waves");
+    def->category = L("Axis");
+    def->tooltip = L("How many whole waves fit across the model. 0 chooses a good number for the size. More waves are steeper, so they get lower when they reach the max angle.");
+    def->min = 0;
+    def->max = 20;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionInt(0));
+
+    def = this->add("axis_start", coFloat);
+    def->label = L("Start height");
+    def->category = L("Axis");
+    def->tooltip = L("Layers below this height stay flat. The first 0.8 mm is always flat, so the print sticks to the plate.");
+    def->sidetext = "mm";
+    def->min = 0;
+    def->max = 400;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("axis_end", coFloat);
+    def->label = L("End height");
+    def->category = L("Axis");
+    def->tooltip = L("Layers above this height are flat again. 0 means the top of the model.");
+    def->sidetext = "mm";
+    def->min = 0;
+    def->max = 400;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0));
+
+    def = this->add("axis_thickness", coPercent);
+    def->label = L("Max thickness change");
+    def->category = L("Axis");
+    def->tooltip = L("A curved layer is thicker in some places and thinner in others. This is the most it may differ from the layer height. A lower value gives more even layers and less bend on low models.");
+    def->sidetext = "%";
+    def->min = 5;
+    def->max = 35;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionPercent(35));
+
+    def = this->add("axis_step", coFloat);
+    def->label = L("Curve detail");
+    def->category = L("Axis");
+    def->tooltip = L("Curved lines are made of short straight pieces of this length. Shorter pieces are smoother but make a larger file.");
+    def->sidetext = "mm";
+    def->min = 0.2;
+    def->max = 5;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(1));
 
     def = this->add("flush_into_infill", coBool);
     def->category = L("Flush options");

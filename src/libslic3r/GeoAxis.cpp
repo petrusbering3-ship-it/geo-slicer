@@ -255,19 +255,22 @@ std::shared_ptr<const AxisField> AxisField::detect(const indexed_triangle_set &i
     const bool   follow  = settings.mode == AxisSettings::Auto || settings.mode == AxisSettings::FollowTop;
     const double tan_max = std::tan(std::clamp(settings.max_angle, 1., MAX_ANGLE) * GEO_PI / 180.);
     double       bend    = std::clamp(settings.bend, 0.1, follow ? MAX_BEND : MAX_WAVE);
-    out->m_from = FLAT_BOTTOM;
+    const double thick   = std::clamp(settings.thickness, 0.05, MAX_THICKNESS);
+    const double bottom  = std::max(FLAT_BOTTOM, settings.start);
+    out->m_step = std::clamp(settings.step, 0.2, 5.);
+    out->m_from = bottom;
 
     if (follow) {
         // The last millimetre and a half has the full shape, so all top layers run in parallel.
-        const double shell = 1.6, room = z1 - FLAT_BOTTOM - shell;
-        bend = std::min(bend, MAX_THICKNESS * room / 1.5);
+        const double shell = 1.6, room = z1 - bottom - shell;
+        bend = std::min(bend, thick * room / 1.5);
         if (bend < 0.2)
-            return flat("The model is too low for curved layers.");
+            return flat(settings.start > FLAT_BOTTOM ? "There is too little room above the start height for curved layers." : "The model is too low for curved layers.");
         if (!out->build_top(its, bend, tan_max) || out->m_bend < 0.1)
             return flat("The top is flat, so flat layers are best here.");
         out->m_shape = AxisShape::FollowTop;
         // Bend as late as possible: the lower part prints as usual.
-        out->m_span = std::min(room, 1.5 * out->m_bend / MAX_THICKNESS);
+        out->m_span = std::min(room, 1.5 * out->m_bend / thick);
         out->m_from = z1 - shell - out->m_span;
         out->m_to   = z1;
         out->score(its);
@@ -285,14 +288,17 @@ std::shared_ptr<const AxisField> AxisField::detect(const indexed_triangle_set &i
     out->m_ca = std::cos(a); out->m_sa = std::sin(a);
     out->m_half   = std::max(2.5, (w * std::abs(out->m_ca) + h * std::abs(out->m_sa)) / 2.);
     out->m_radius = std::max(2.5, std::hypot(w, h) / 2.);
-    out->m_k      = std::max(1., std::round(out->m_half / 22.)) * GEO_PI / out->m_half;
+    out->m_k      = (settings.waves > 0 ? double(settings.waves) : std::max(1., std::round(out->m_half / 22.))) * GEO_PI / out->m_half;
     double steep; // slope for each millimetre of bend
     if (settings.mode == AxisSettings::Waves) { out->m_shape = AxisShape::Waves; steep = out->m_k; }
     else if (settings.mode == AxisSettings::Dome) { out->m_shape = AxisShape::Dome; steep = 4. / out->m_radius; }
     else { out->m_shape = AxisShape::Tilt; steep = 1. / out->m_half; }
-    out->m_to   = z1 - FLAT_BOTTOM;
+    const double top = settings.end > 0. ? std::min(settings.end, z1) : z1;
+    out->m_to   = top - FLAT_BOTTOM;
+    if (out->m_to - out->m_from < 1.)
+        return flat("There is too little room between the start and the end height for curved layers.");
     out->m_span = std::max(0.1, (out->m_to - out->m_from) * 0.45);
-    out->m_bend = std::min({bend, tan_max / steep, MAX_THICKNESS * out->m_span / 1.5});
+    out->m_bend = std::min({bend, tan_max / steep, thick * out->m_span / 1.5});
     if (out->m_bend < 0.15)
         return flat("The model is too low or too narrow for curved layers.");
     out->m_angle = degrees(out->m_bend * steep);
@@ -654,7 +660,7 @@ void AxisGCode::line(const char *b, const char *end, std::string &out)
     }
     // The layer on top of a bent one can be flat itself, but its thickness still changes along the way.
     const bool curved = m_field->bends(L) || m_field->bends(m_L) || (de > 0. && m_field->bends(L - m_height));
-    int        n      = curved ? std::max(1, int(std::ceil(total / 1.0))) : 1;
+    int        n      = curved ? std::max(1, int(std::ceil(total / m_field->step()))) : 1;
     if (arc)
         n = std::max(n, int(std::ceil(std::abs(sweep) / (2. * std::acos(1. - std::min(0.5, 0.01 / std::max(radius, 0.05)))))));
     n = std::min(n, 5000);
