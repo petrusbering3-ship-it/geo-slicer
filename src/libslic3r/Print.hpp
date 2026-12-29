@@ -1,6 +1,7 @@
 #ifndef slic3r_Print_hpp_
 #define slic3r_Print_hpp_
 
+#include "GeoAxis.hpp"
 #include "PrintBase.hpp"
 #include "Fill/FillAdaptive.hpp"
 #include "Fill/FillLightning.hpp"
@@ -420,6 +421,9 @@ public:
     // Trafo with the center_offset() applied after the transformation, to center the object in XY before slicing.
     Transform3d                  trafo_centered() const
         { Transform3d t = this->trafo(); t.pretranslate(Vec3d(- unscale<double>(m_center_offset.x()), - unscale<double>(m_center_offset.y()), 0)); return t; }
+    // Geo Slicer: the curved layers of this object, set when it is sliced. Null or not active: flat layers.
+    std::shared_ptr<const AxisField> axis_field() const { return m_axis_field; }
+    AxisSettings                 axis_settings() const;
     const PrintInstances&        instances() const      { return m_instances; }
     PrintInstances& instances() { return m_instances; }
 
@@ -692,6 +696,7 @@ private:
     PrintObjectRegions                     *m_shared_regions { nullptr };
 
     SlicingParameters                       m_slicing_params;
+    std::shared_ptr<const AxisField>        m_axis_field;
     LayerPtrs                               m_layers;
     SupportLayerPtrs                        m_support_layers;
     SupportStageTimes                       m_support_stage_times;

@@ -37,6 +37,7 @@
 #include "PresetComboBoxes.hpp"
 #include <wx/wupdlock.h>
 
+#include "GeoTools.hpp"
 #include "GUI_App.hpp"
 #include "GUI_ObjectList.hpp"
 #include "Plater.hpp"
@@ -3407,6 +3408,30 @@ void TabPrint::build()
         optgroup->append_single_option_line("tree_support_branch_angle", "support#tree-support-only-options");
         optgroup->append_single_option_line("tree_support_branch_diameter_angle", "support#tree-support-only-options");
         optgroup->append_single_option_line("tree_support_tip_diameter", "support#tree-support-only-options");
+
+    // Geo Slicer: layers that move in X, Y and Z at the same time.
+    page = add_options_page(L("Axis"), "advanced");
+        optgroup = page->new_optgroup(L("Curved layers"), L"param_layer_height");
+        optgroup->append_single_option_line("axis_mode");
+        optgroup->append_single_option_line("axis_bend");
+        optgroup->append_single_option_line("axis_max_angle");
+        optgroup->append_single_option_line("axis_direction");
+        {
+            Line line = { "", "" };
+            line.full_width = 1;
+            line.widget = [this](wxWindow *parent) {
+                auto *button = new Button(parent, _L("Check the model"));
+                button->SetFont(Label::Body_13);
+                button->SetMinSize(wxSize(-1, FromDIP(28)));
+                button->SetCornerRadius(FromDIP(4));
+                button->SetToolTip(_L("Looks at the model on the plate and tells how much curved layers would help."));
+                button->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { geo_detect_axis(this); });
+                auto *sizer = new wxBoxSizer(wxHORIZONTAL);
+                sizer->Add(button, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, FromDIP(4));
+                return sizer;
+            };
+            optgroup->append_line(line);
+        }
 
     page = add_options_page(L("Others"), "advanced");
         optgroup = page->new_optgroup(L("Bed adhension"), L"param_adhension");

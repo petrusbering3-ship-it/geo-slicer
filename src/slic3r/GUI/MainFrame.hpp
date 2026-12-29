@@ -93,7 +93,8 @@ protected:
     void on_dpi_changed(const wxRect& suggested_rect) override;
 };
 
-class GeoPanel;
+class GeoBridge;
+class GeoVaseDialog;
 
 class MainFrame : public DPIFrame
 {
@@ -433,7 +434,10 @@ public:
     CalibrationPanel*     m_calibration{ nullptr };
     DeviceWebPage*        m_web_device{ nullptr };
     WebViewPanel*         m_webview { nullptr };
-    GeoPanel*             m_geo { nullptr };
+    // Geo Slicer: the connector for Claude, and the menu behind the vase icon.
+    GeoBridge*            m_geo_bridge { nullptr };
+    GeoVaseDialog*        m_geo_vase { nullptr };
+    void                  show_vase_dialog();
     PrinterWebView*       m_printer_view{nullptr};
     wxLogWindow*          m_log_window { nullptr };
     // BBS

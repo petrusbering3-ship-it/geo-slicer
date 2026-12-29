@@ -1,5 +1,6 @@
 #include "MainFrame.hpp"
-#include "GeoPanel.hpp"
+#include "GeoBridge.hpp"
+#include "GeoTools.hpp"
 #include "GLToolbar.hpp"
 #include <wx/panel.h>
 #include <wx/notebook.h>
@@ -1330,6 +1331,14 @@ void MainFrame::update_filament_tab_ui()
     wxGetApp().get_tab(Preset::Type::TYPE_FILAMENT)->update_tab_ui();
 }
 
+void MainFrame::show_vase_dialog()
+{
+    if (m_geo_vase == nullptr)
+        m_geo_vase = new GeoVaseDialog(this);
+    m_geo_vase->Show();
+    m_geo_vase->Raise();
+}
+
 void MainFrame::update_title()
 {
     if (!m_plater)
@@ -1709,11 +1718,8 @@ void MainFrame::init_tabpanel()
         m_tabpanel->AddPage(m_web_device, _L("Filament Manager"), std::string("tab_filament_active"), std::string("tab_filament_active"), false);
     }
 
-    // Geo Slicer: last, so that no hard-coded tab index moves.
-    if (wxGetApp().is_editor()) {
-        m_geo = new GeoPanel(m_tabpanel);
-        m_tabpanel->AddPage(m_geo, "Geo", std::string("tab_geo_active"), std::string("tab_geo_active"), false);
-    }
+    if (wxGetApp().is_editor() && m_geo_bridge == nullptr)
+        m_geo_bridge = new GeoBridge();
 
     if (m_plater) {
         // Skip sync on_config_change here: GUI_App suspends it across MainFrame

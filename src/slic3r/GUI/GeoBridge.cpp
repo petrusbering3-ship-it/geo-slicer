@@ -52,7 +52,7 @@ static Preset::Type preset_type(const std::string &name)
         return Preset::TYPE_FILAMENT;
     if (name == "printer")
         return Preset::TYPE_PRINTER;
-    throw std::runtime_error("Typen skal være print, filament eller printer");
+    throw std::runtime_error("The type must be print, filament or printer");
 }
 
 static PresetCollection &collection(Preset::Type type)
@@ -105,7 +105,7 @@ static size_t object_index(const json &req)
 {
     const int nr = req.value("nr", 0);
     if (nr < 1 || size_t(nr) > wxGetApp().plater()->model().objects.size())
-        throw std::runtime_error("Der er ingen ting med det nummer på pladen");
+        throw std::runtime_error("There is no object with that number on the plate");
     return size_t(nr - 1);
 }
 
@@ -118,7 +118,7 @@ static json change_object(const json &req)
 
     const double scale = req.value("skala", 100.0);
     if (scale < 1.0 || scale > 10000.0)
-        throw std::runtime_error("Skala skal være 1 til 10000 procent");
+        throw std::runtime_error("Scale must be 1 to 10000 percent");
     if (scale != 100.0)
         obj->scale(scale / 100.0);
     const std::pair<const char *, Axis> turns[] = {{"drej_x", X}, {"drej_y", Y}, {"drej_z", Z}};
@@ -142,18 +142,18 @@ static json set_config(const json &req)
     const Preset::Type type = preset_type(req.value("type", std::string("print")));
     Tab               *tab  = wxGetApp().get_tab(type);
     if (tab == nullptr || !req.contains("vaerdier") || !req["vaerdier"].is_object())
-        throw std::runtime_error("Der er ingen indstillinger at ændre");
+        throw std::runtime_error("There are no settings to change");
     DynamicPrintConfig conf = collection(type).get_edited_preset().config;
     for (const auto &item : req["vaerdier"].items()) {
         if (locked_key(item.key()))
-            throw std::runtime_error("Den indstilling er låst: " + item.key());
+            throw std::runtime_error("That setting is locked: " + item.key());
         if (!conf.has(item.key()))
-            throw std::runtime_error("Kender ikke indstillingen: " + item.key());
+            throw std::runtime_error("Unknown setting: " + item.key());
         const std::string value = item.value().is_string() ? item.value().get<std::string>() : item.value().is_boolean() ? (item.value().get<bool>() ? "1" : "0") : item.value().dump();
         try {
             conf.set_deserialize_strict(item.key(), value);
         } catch (const std::exception &) {
-            throw std::runtime_error("Værdien passer ikke til " + item.key() + ": " + value);
+            throw std::runtime_error("The value does not fit " + item.key() + ": " + value);
         }
     }
     tab->load_config(conf);
@@ -191,30 +191,50 @@ static json export_file(const json &req)
     fs::path   file   = to_path(req.value("fil", std::string()));
     const bool gcode  = boost::iends_with(to_text(file), ".gcode.3mf");
     if (!file.is_absolute() || !boost::iends_with(to_text(file), ".3mf") || !fs::is_directory(file.parent_path()))
-        throw std::runtime_error("Filen skal have en fuld sti, ligge i en mappe, der findes, og ende på .3mf");
+        throw std::runtime_error("The file needs a full path, in a folder that exists, and must end in .3mf");
     if (fs::exists(file))
-        throw std::runtime_error("Der ligger allerede en fil med det navn");
+        throw std::runtime_error("There is already a file with that name");
     int result;
     if (gcode) {
         PartPlate *plate = plater->get_partplate_list().get_curr_plate();
         if (plater->is_background_process_slicing() || plate == nullptr || !plate->is_slice_result_ready_for_export())
-            throw std::runtime_error("Pladen er ikke beregnet færdig, eller den har fejl");
+            throw std::runtime_error("The plate is not sliced yet, or it has errors");
         result = plater->export_3mf(file, SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::WithGcode | SaveStrategy::SkipModel,
                                     plater->get_partplate_list().get_curr_plate_index());
     } else
         result = plater->export_3mf(file, SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::ShareMesh);
     if (result < 0 || !fs::exists(file))
-        throw std::runtime_error("Filen kunne ikke gemmes");
+        throw std::runtime_error("The file could not be saved");
     return {{"gemt", to_text(file)}};
 }
 
-size_t GeoBridge::load_model(const fs::path &file, bool spiral)
+size_t GeoBridge::load_model(const fs::path &file, bool spiral, double waves)
 {
     const std::vector<size_t> added = wxGetApp().plater()->load_files(std::vector<fs::path>{file}, LoadStrategy::LoadModel);
     if (!added.empty() && spiral) {
         if (Tab *tab = wxGetApp().get_tab(Preset::TYPE_PRINT)) {
             DynamicPrintConfig conf = wxGetApp().preset_bundle->prints.get_edited_preset().config;
             conf.set_key_value("spiral_mode", new ConfigOptionBool(true));
+            // The same settings that the spiral vase question would set.
+            conf.set_key_value("timelapse_type", new ConfigOptionEnum<TimelapseType>(tlTraditional));
+            conf.set_key_value("z_direction_outwall_speed_continuous", new ConfigOptionBool(false));
+            conf.set_key_value("enable_wrapping_detection", new ConfigOptionBool(false));
+            conf.set_key_value("wall_loops", new ConfigOptionInt(1));
+            conf.set_key_value("top_shell_layers", new ConfigOptionInt(0));
+            conf.set_key_value("sparse_infill_density", new ConfigOptionPercent(0));
+            conf.set_key_value("enable_support", new ConfigOptionBool(false));
+            conf.set_key_value("enforce_support_layers", new ConfigOptionInt(0));
+            conf.set_key_value("ensure_vertical_shell_thickness", new ConfigOptionEnum<EnsureVerticalThicknessLevel>(EnsureVerticalThicknessLevel::evtEnabled));
+            conf.set_key_value("detect_thin_wall", new ConfigOptionBool(false));
+            conf.set_key_value("alternate_extra_wall", new ConfigOptionBool(false));
+            conf.set_key_value("periodic_modifier", new ConfigOptionBool(false));
+            conf.set_key_value("axis_mode", new ConfigOptionEnum<AxisMode>(waves >= 0.2 ? AxisMode::Waves : AxisMode::Off));
+            if (waves >= 0.2)
+            {
+                conf.set_key_value("axis_bend", new ConfigOptionFloat(std::min(waves, 1.75)));
+                conf.set_key_value("axis_max_angle", new ConfigOptionFloat(10.));
+                conf.set_key_value("axis_direction", new ConfigOptionFloat(0.));
+            }
             tab->load_config(conf);
         }
     }
@@ -244,7 +264,7 @@ json GeoBridge::handle(const json &req)
     Plater           *plater = wxGetApp().plater();
     const std::string what   = req.value("goer", std::string());
     if (plater == nullptr || wxGetApp().mainframe == nullptr)
-        throw std::runtime_error("Programmet er ikke klar endnu");
+        throw std::runtime_error("The program is not ready yet");
     if (what == "status")
         return status();
     if (what == "find")
@@ -252,16 +272,16 @@ json GeoBridge::handle(const json &req)
     if (what == "profiler")
         return list_presets(req);
     if (plater->is_background_process_slicing())
-        throw std::runtime_error("Programmet er ved at beregne. Vent, til det er færdigt.");
+        throw std::runtime_error("The program is slicing. Wait until it is done.");
 
     if (what == "aabn") {
         const fs::path file = to_path(req.value("fil", std::string()));
         const std::string ext = boost::to_lower_copy(to_text(file.extension()));
         if (!file.is_absolute() || !fs::is_regular_file(file) || (ext != ".stl" && ext != ".3mf" && ext != ".obj" && ext != ".step" && ext != ".stp"))
-            throw std::runtime_error("Kan ikke åbne filen");
+            throw std::runtime_error("Cannot open the file");
         wxGetApp().mainframe->select_tab(size_t(MainFrame::tp3DEditor));
         if (load_model(file, req.value("spiral", false)) == 0)
-            throw std::runtime_error("Der kom ikke noget ind på pladen");
+            throw std::runtime_error("Nothing reached the plate");
         return status();
     }
     if (what == "aendr")
@@ -279,9 +299,9 @@ json GeoBridge::handle(const json &req)
         const Preset      *found = collection(type).find_preset(name);
         Tab               *tab  = wxGetApp().get_tab(type);
         if (found == nullptr || !found->is_visible || !found->is_compatible || tab == nullptr)
-            throw std::runtime_error("Kender ikke profilen: " + name);
+            throw std::runtime_error("Unknown profile: " + name);
         if (!tab->select_preset(name))
-            throw std::runtime_error("Profilen blev ikke valgt");
+            throw std::runtime_error("The profile was not selected");
         return status();
     }
     if (what == "opstil") {
@@ -294,16 +314,16 @@ json GeoBridge::handle(const json &req)
     }
     if (what == "beregn") {
         if (plater->model().objects.empty())
-            throw std::runtime_error("Pladen er tom");
+            throw std::runtime_error("The plate is empty");
         if (!wxGetApp().check_slice_version_policy())
-            throw std::runtime_error("Programmet må ikke beregne lige nu");
+            throw std::runtime_error("The program may not slice right now");
         plater->update(true, true);
         wxPostEvent(plater, SimpleEvent(EVT_GLTOOLBAR_SLICE_PLATE));
         return {{"ok", true}};
     }
     if (what == "gem")
         return export_file(req);
-    throw std::runtime_error("Kender ikke kommandoen");
+    throw std::runtime_error("Unknown command");
 }
 
 void GeoBridge::on_timer(wxTimerEvent &)
@@ -325,7 +345,7 @@ void GeoBridge::on_timer(wxTimerEvent &)
         std::string text;
         {
             if (fs::file_size(next) > 1024 * 1024)
-                throw std::runtime_error("Beskeden er for stor");
+                throw std::runtime_error("The message is too large");
             boost::nowide::ifstream in(into_u8(wxString(next.wstring())), std::ios::binary);
             std::ostringstream      all;
             all << in.rdbuf();

@@ -64,15 +64,24 @@ static std::vector<ExPolygons> slice_volume(
     const ModelVolume             &volume,
     const std::vector<float>      &zs,
     const MeshSlicingParamsEx     &params,
-    const std::function<void()>   &throw_on_cancel_callback)
+    const std::function<void()>   &throw_on_cancel_callback,
+    const AxisField               *axis = nullptr)
 {
     std::vector<ExPolygons> layers;
     if (! zs.empty()) {
         const indexed_triangle_set *its = &volume.mesh().its;
-        indexed_triangle_set its_flipped;
+        indexed_triangle_set its_flipped, its_axis;
         if (its->indices.size() > 0) {
             MeshSlicingParamsEx params2 { params };
             params2.trafo = params2.trafo * volume.get_matrix();
+            if (axis != nullptr && axis->active()) {
+                // Curved layers: bend the mesh the opposite way, so flat cuts become the curved layers.
+                its_axis = volume.mesh().its;
+                its_transform(its_axis, params2.trafo, true);
+                its_axis = axis->flatten(its_axis);
+                its      = &its_axis;
+                params2.trafo = Transform3d::Identity();
+            }
             if (params2.trafo.rotation().determinant() < 0.) {
                 // 仅当模型存在镜像时才复制its并进行翻转
                 its_flipped = volume.mesh().its;
@@ -135,13 +144,14 @@ static std::vector<ExPolygons> slice_volume(
     const std::vector<float>                    &z,
     const std::vector<t_layer_height_range>     &ranges,
     const MeshSlicingParamsEx                   &params,
-    const std::function<void()>                 &throw_on_cancel_callback)
+    const std::function<void()>                 &throw_on_cancel_callback,
+    const AxisField                             *axis = nullptr)
 {
     std::vector<ExPolygons> out;
     if (! z.empty() && ! ranges.empty()) {
         if (ranges.size() == 1 && z.front() >= ranges.front().first && z.back() < ranges.front().second) {
             // All layers fit into a single range.
-            out = slice_volume(volume, z, params, throw_on_cancel_callback);
+            out = slice_volume(volume, z, params, throw_on_cancel_callback, axis);
         } else {
             std::vector<float>                     z_filtered;
             std::vector<std::pair<size_t, size_t>> n_filtered;
@@ -157,7 +167,7 @@ static std::vector<ExPolygons> slice_volume(
                     n_filtered.emplace_back(std::make_pair(first, i));
             }
             if (! n_filtered.empty()) {
-                std::vector<ExPolygons> layers = slice_volume(volume, z_filtered, params, throw_on_cancel_callback);
+                std::vector<ExPolygons> layers = slice_volume(volume, z_filtered, params, throw_on_cancel_callback, axis);
                 out.assign(z.size(), ExPolygons());
                 i = 0;
                 for (const std::pair<size_t, size_t> &span : n_filtered)
@@ -186,7 +196,8 @@ static std::vector<VolumeSlices> slice_volumes_inner(
     const std::vector<PrintObjectRegions::LayerRangeRegions> &layer_ranges,
     const std::vector<float>                                 &zs,
     const std::function<void()>                              &throw_on_cancel_callback,
-    const Print                                              *print = nullptr)
+    const Print                                              *print = nullptr,
+    const AxisField                                          *axis = nullptr)
 {
     model_volumes_sort_by_id(model_volumes);
 
@@ -267,8 +278,8 @@ static std::vector<VolumeSlices> slice_volumes_inner(
     auto run_job = [&](size_t i) {
         const SliceVolumeJob &job = jobs[i];
         std::vector<ExPolygons> slices = job.use_ranges ?
-            slice_volume(*job.model_volume, zs, job.slicing_ranges, job.params, throw_on_cancel_callback) :
-            slice_volume(*job.model_volume, zs, job.params, throw_on_cancel_callback);
+            slice_volume(*job.model_volume, zs, job.slicing_ranges, job.params, throw_on_cancel_callback, axis) :
+            slice_volume(*job.model_volume, zs, job.params, throw_on_cancel_callback, axis);
         results[i] = { job.model_volume->id(), std::move(slices) };
         const int done = ++ done_count;
         if (print != nullptr && (done == int(jobs.size()) || (done & 31) == 0)) {
@@ -2117,6 +2128,16 @@ static bool should_skip_filament_shrink(const PrintObject &object)
 // 6) Replaces bad slices by the slices reconstructed from the upper/lower layer
 // Resulting expolygons of layer regions are marked as Internal.
 //
+AxisSettings PrintObject::axis_settings() const
+{
+    AxisSettings out;
+    out.mode      = AxisSettings::Mode(int(m_config.axis_mode.value));
+    out.bend      = m_config.axis_bend.value;
+    out.max_angle = m_config.axis_max_angle.value;
+    out.direction = m_config.axis_direction.value;
+    return out;
+}
+
 // this should be idempotent
 void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_segment_ms_out)
 {
@@ -2139,10 +2160,24 @@ void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_se
 
     std::vector<float>                   slice_zs      = zs_from_layers(m_layers);
     std::vector<VolumeSlices> objSliceByVolume;
+    m_axis_field.reset();
+    if (const AxisSettings axis = this->axis_settings(); axis.mode != AxisSettings::Off) {
+        print->set_status(8, L("Looking for curved layers"));
+        indexed_triangle_set whole;
+        for (const ModelVolume *volume : this->model_object()->volumes)
+            if (volume->is_model_part()) {
+                indexed_triangle_set part = volume->mesh().its;
+                its_transform(part, this->trafo_centered() * volume->get_matrix(), true);
+                its_merge(whole, part);
+            }
+        m_axis_field = AxisField::detect(whole, axis);
+        BOOST_LOG_TRIVIAL(info) << "Axis: " << m_axis_field->reason() << " bend " << m_axis_field->bend() << " angle " << m_axis_field->angle() << " gain " << m_axis_field->gain();
+        throw_on_cancel_callback();
+    }
     if (!slice_zs.empty()) {
         objSliceByVolume = slice_volumes_inner(
             print->config(), this->config(), this->trafo_centered(),
-            this->model_object()->volumes, m_shared_regions->layer_ranges, slice_zs, throw_on_cancel_callback, print);
+            this->model_object()->volumes, m_shared_regions->layer_ranges, slice_zs, throw_on_cancel_callback, print, m_axis_field.get());
     }
 
     //BBS: "model_part" volumes are grouded according to their connections
@@ -2506,7 +2541,7 @@ std::vector<Polygons> PrintObject::slice_support_volumes(const ModelVolumeType m
         params.trafo = this->trafo_centered();
         for (; it_volume != it_volume_end; ++ it_volume)
             if ((*it_volume)->type() == model_volume_type) {
-                std::vector<ExPolygons> slices2 = slice_volume(*(*it_volume), zs, params, throw_on_cancel_callback);
+                std::vector<ExPolygons> slices2 = slice_volume(*(*it_volume), zs, params, throw_on_cancel_callback, m_axis_field.get());
                 if (slices.empty()) {
                     slices.reserve(slices2.size());
                     for (ExPolygons &src : slices2)

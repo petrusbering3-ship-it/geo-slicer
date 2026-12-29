@@ -20,7 +20,7 @@ public:
     ~GeoBridge() override;
 
     // Puts the models of a file on the current plate. Returns how many objects were added.
-    static size_t load_model(const boost::filesystem::path &file, bool spiral);
+    static size_t load_model(const boost::filesystem::path &file, bool spiral, double waves = 0.);
 
 private:
     void           on_timer(wxTimerEvent &evt);

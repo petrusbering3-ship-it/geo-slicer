@@ -2583,6 +2583,16 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
 
     if (print.config().spiral_mode.value)
         m_spiral_vase = make_unique<SpiralVase>(print.config());
+
+    m_axis.reset();
+    m_flush_left.clear();
+    if (print.objects().size() == 1 && print.objects().front()->instances().size() == 1) {
+        const PrintObject *object = print.objects().front();
+        if (const auto field = object->axis_field(); field && field->active()) {
+            const Vec2d shift = unscale(object->instances().front().shift) - Vec2d(print.get_plate_origin().x(), print.get_plate_origin().y());
+            m_axis = Slic3r::make_unique<AxisGCode>(field, shift.x(), shift.y(), 0.6 * print.config().machine_max_speed_z.values.front(), print.config().use_relative_e_distances.value);
+        }
+    }
 #ifdef HAS_PRESSURE_EQUALIZER
     if (print.config().max_volumetric_extrusion_rate_slope_positive.value > 0 ||
         print.config().max_volumetric_extrusion_rate_slope_negative.value > 0)
@@ -2873,6 +2883,28 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
             // BBS: try to find the non-support filament extruder if is multi color and initial_extruder is support filament
             // check if has non support filaments
             tool_ordering.cal_non_support_filaments(print.config(), initial_non_support_extruder_id, first_non_support_filaments, first_filaments);
+        }
+
+        // Geo Slicer: flush into the infill without a prime tower. Same rules as with a tower, but what is left goes out as waste.
+        if (!has_wipe_tower && std::any_of(print.objects().begin(), print.objects().end(), [](const PrintObject *object) { return object->config().flush_into_infill.value; })) {
+            const std::vector<float> matrix(cast<float>(get_flush_volumes_matrix(print.config().flush_volumes_matrix.values, 0, print.config().nozzle_diameter.values.size())));
+            const size_t             count = print.config().filament_colour.values.size();
+            unsigned int             old_filament = initial_extruder_id;
+            for (LayerTools &layer_tools : tool_ordering.layer_tools()) {
+                bool changed = false;
+                for (const unsigned int filament : layer_tools.extruders) {
+                    if (filament == old_filament)
+                        continue;
+                    if (size_t(old_filament) * count + filament < matrix.size()) {
+                        const float volume = matrix[size_t(old_filament) * count + filament] * float(print.config().flush_multiplier.get_at(0));
+                        m_flush_left[{int(std::lround(layer_tools.print_z * 1000.)), filament}] = layer_tools.wiping_extrusions().mark_wiping_extrusions(print, old_filament, filament, volume);
+                        changed = true;
+                    }
+                    old_filament = filament;
+                }
+                if (changed)
+                    layer_tools.wiping_extrusions().ensure_perimeters_infills_order(print);
+            }
         }
 
         // In non-sequential print, the printing extruders may have been modified by the extruder switches stored in Model::custom_gcode_per_print_z.
@@ -3966,7 +3998,7 @@ void GCode::process_layers(
 
 
     const auto output = tbb::make_filter<std::string, void>(slic3r_tbb_filtermode::serial_in_order,
-    [&output_stream](std::string s) { output_stream.write(s); });
+    [this, &output_stream](std::string s) { output_stream.write(m_axis ? m_axis->process(s) : s); });
 
     // BBS: apply cooling
     // The pipeline elements are joined using const references, thus no copying is performed.
@@ -4109,7 +4141,7 @@ void GCode::process_layers(
 
 
     const auto output = tbb::make_filter<std::string, void>(slic3r_tbb_filtermode::serial_in_order,
-    [&output_stream](std::string s) { output_stream.write(s); });
+    [this, &output_stream](std::string s) { output_stream.write(m_axis ? m_axis->process(s) : s); });
 
     // BBS: apply cooling
     // The pipeline elements are joined using const references, thus no copying is performed.
@@ -8695,6 +8727,8 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
             wipe_volume = flush_matrix[old_filament_id * number_of_extruders + new_filament_id];
             wipe_volume *= m_config.flush_multiplier.get_at(new_extruder_id);  // if is multi_extruder only use the fist extruder matrix
         }
+        if (const auto left = m_flush_left.find({int(std::lround(print_z * 1000.)), new_filament_id}); left != m_flush_left.end())
+            wipe_volume = std::min(wipe_volume, left->second);
         wipe_volume = std::max(0.f, wipe_volume-grab_purge_volume);
 
         float old_filament_area = float((M_PI / 4.f) * pow(m_config.filament_diameter.get_at(old_filament_id), 2));

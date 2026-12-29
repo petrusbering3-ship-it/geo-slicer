@@ -11545,6 +11545,7 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
 //        view3D_canvas->Bind(EVT_GLTOOLBAR_DELETE_ALL, [q](SimpleEvent&) { q->reset_with_confirm(); });
 
         view3D_canvas->Bind(EVT_GLTOOLBAR_ADD_PLATE, &priv::on_action_add_plate, this);
+        view3D_canvas->Bind(EVT_GLTOOLBAR_VASE, [](SimpleEvent&) { wxGetApp().mainframe->show_vase_dialog(); });
         view3D_canvas->Bind(EVT_GLTOOLBAR_DEL_PLATE, &priv::on_action_del_plate, this);
         view3D_canvas->Bind(EVT_GLTOOLBAR_ORIENT, [this](SimpleEvent&) {
             //BBS arrage from EVT set default state.

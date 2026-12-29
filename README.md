@@ -1,74 +1,12 @@
 # Geo Slicer
 
-Geo Slicer er [Bambu Studio](https://github.com/bambulab/BambuStudio) med en ekstra fane, der hedder **Geo**:
+Geo Slicer is [Bambu Studio](https://github.com/bambulab/BambuStudio) with a few extra tools:
 
-- **Vase:** lav en vase, også med bølgede lag.
-- **Slicer:** vores egen slicer til Bambu Lab A2L med bølgede lag, låste lag, stærke steder og en vagt, der tjekker filen.
-- **Claude:** en connector i `geo/mcp`, der kan styre programmet. Den kan ikke starte printeren.
+- **Axis**, a page beside Quality, Strength, Speed and Support: curved layers, where X, Y and Z move together. Auto detect checks the model and curves the layers only where it helps and the nozzle stays clear.
+- **Vase**, an icon in the toolbar: make a vase and put it on the plate.
+- **No prime tower** on the A2L: after a color change the old color is flushed into the infill. What does not fit there is flushed out as waste.
+- A folder that the Geo Slicer connector for Claude uses to steer the window. It cannot start a print.
 
-Programmet starter i mørkt tema og har sin egen mappe til indstillinger, så det ikke rører en installeret Bambu Studio. Siden i fanen samles med `geo/geo.sh`, og connectoren med `geo/byg.sh`.
+Geo Slicer is a hobby project. It is not made or approved by Bambu Lab. The code is under AGPL-3.0 like Bambu Studio, see `LICENSE`. The changes are in the branch `geo`.
 
-Geo Slicer er et hobbyprojekt. Det er ikke lavet eller godkendt af Bambu Lab. Koden er under AGPL-3.0 ligesom Bambu Studio, se `LICENSE`. Ændringerne ligger i grenen `geo`, og siden bruger Clipper af Angus Johnson og Timo (Boost-licens) og fflate af Arjun Barrett (MIT).
-
-Windows-versionen bygges under Actions, "Byg Geo Slicer".
-
----
-
-Herunder er Bambu Studios egen tekst.
-
-![image](https://user-images.githubusercontent.com/106916061/179006347-497d24c0-9bd6-45b7-8c49-d5cc8ecfe5d7.png)
-# BambuStudio
-Bambu Studio is a cutting-edge, feature-rich slicing software.  
-It contains project-based workflows, systematically optimized slicing algorithms, and an easy-to-use graphic interface, bringing users an incredibly smooth printing experience.
-
-Prebuilt Windows, macOS 64-bit and Linux releases are available through the [github releases page](https://github.com/bambulab/BambuStudio/releases/).
-
-Bambu Studio is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research, which is from [Slic3r](https://github.com/Slic3r/Slic3r) by Alessandro Ranellucci and the RepRap community.
-
-See the [wiki](https://github.com/bambulab/BambuStudio/wiki) and the [documentation directory](https://github.com/bambulab/BambuStudio/tree/master/doc) for more information.
-
-> [!NOTE]
-> For an update on the availability of previous Bambu Studio releases, please see our [official announcement](https://github.com/bambulab/BambuStudio/issues/13814).
-
-# What are Bambu Studio's main features?
-Key features are:
-- Basic slicing features & GCode viewer
-- Multiple plates management
-- Remote control & monitoring
-- Auto-arrange objects
-- Auto-orient objects
-- Hybrid/Tree/Normal support types, Customized support
-- multi-material printing and rich painting tools
-- multi-platform (Win/Mac/Linux) support
-- Global/Object/Part level slicing parameters
-
-Other major features are:
-- Advanced cooling logic controlling fan speed and dynamic print speed
-- Auto brim according to mechanical analysis
-- Support arc path(G2/G3)
-- Support STEP format
-- Assembly & explosion view
-- Flushing transition-filament into infill/object during filament change
-
-# How to compile
-Following platforms are currently supported to compile:
-- Windows 64-bit, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Windows-Compile-Guide)
-- Mac 64-bit, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Mac-Compile-Guide)
-- Linux, [Compile Guide](https://github.com/bambulab/BambuStudio/wiki/Linux-Compile-Guide)
-  - currently we only provide linux appimages on [github releases](https://github.com/bambulab/BambuStudio/releases) for Ubuntu/Fedora, and a [flathub version](https://flathub.org/apps/com.bambulab.BambuStudio) can be used for all the linux platforms
-
-# Report issue
-You can add an issue to the [github tracker](https://github.com/bambulab/BambuStudio/issues) if **it isn't already present.**
-
-# License
-Bambu Studio is licensed under the GNU Affero General Public License, version 3. Bambu Studio is based on PrusaSlicer by PrusaResearch.
-
-PrusaSlicer is licensed under the GNU Affero General Public License, version 3. PrusaSlicer is owned by Prusa Research. PrusaSlicer is originally based on Slic3r by Alessandro Ranellucci.
-
-Slic3r is licensed under the GNU Affero General Public License, version 3. Slic3r was created by Alessandro Ranellucci with the help of many other contributors.
-
-The GNU Affero General Public License, version 3 ensures that if you use any part of this software in any way (even behind a web server), your software must be released under the same license.
-
-The bambu networking plugin is based on non-free libraries. It is optional to the Bambu Studio and provides extended networking functionalities for users.
-By default, after installing Bambu Studio without the networking plugin, you can initiate printing through the SD card after slicing is completed.
-
+The Windows version is built under Actions, "Byg Geo Slicer".

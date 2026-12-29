@@ -31,6 +31,8 @@
     "overhang_3_4_speed": [
         "10"
     ],
+    "enable_prime_tower": "0",
+    "flush_into_infill": "1",
     "prime_tower_brim_width": "-1",
     "skeleton_infill_density": "25%",
     "skin_infill_density": "25%",

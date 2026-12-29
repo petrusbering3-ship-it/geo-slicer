@@ -619,6 +619,10 @@ private:
     bool                                m_scarf_seam_start;
     std::unique_ptr<GCodeEditor>        m_gcode_editer;
     std::unique_ptr<SpiralVase>         m_spiral_vase;
+    // Geo Slicer: bends the finished G-code, when the layers are curved.
+    std::unique_ptr<AxisGCode>          m_axis;
+    // Geo Slicer: what is left to flush after the infill took its share, by layer height (0.001 mm) and new filament.
+    std::map<std::pair<int, unsigned int>, float> m_flush_left;
 #ifdef HAS_PRESSURE_EQUALIZER
     std::unique_ptr<PressureEqualizer>  m_pressure_equalizer;
 #endif /* HAS_PRESSURE_EQUALIZER */

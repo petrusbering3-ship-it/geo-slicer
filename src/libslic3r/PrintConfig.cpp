@@ -798,6 +798,16 @@ static t_config_enum_values s_keys_map_FuzzySkinMode {
 };
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(FuzzySkinMode)
 
+static t_config_enum_values s_keys_map_AxisMode {
+    { "off",    int(AxisMode::Off) },
+    { "auto",   int(AxisMode::Auto) },
+    { "top",    int(AxisMode::FollowTop) },
+    { "waves",  int(AxisMode::Waves) },
+    { "dome",   int(AxisMode::Dome) },
+    { "tilt",   int(AxisMode::Tilt) }
+};
+CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(AxisMode)
+
 static t_config_enum_values s_keys_map_InfillPattern {
     { "concentric",         ipConcentric },
     { "zig-zag",            ipRectilinear },
@@ -7637,13 +7647,56 @@ void PrintConfigDef::init_fff_params()
     def->min      = 100;
     def->set_default_value(new ConfigOptionPercent(150));
 
+    def = this->add("axis_mode", coEnum);
+    def->label = L("Layer shape");
+    def->category = L("Others");
+    def->tooltip = L("Print with X, Y and Z moving together instead of in flat layers.\n"
+        "Auto detect checks the model and curves the layers only where the top gets smoother and the nozzle stays clear.\n"
+        "Waves, dome and tilt bend the layers inside the model, while the bottom and the top stay flat.");
+    def->enum_keys_map = &ConfigOptionEnum<AxisMode>::get_enum_values();
+    def->enum_values = { "off", "auto", "top", "waves", "dome", "tilt" };
+    def->enum_labels = { L("Flat layers"), L("Auto detect"), L("Follow the top"), L("Waves"), L("Dome"), L("Tilt") };
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionEnum<AxisMode>(AxisMode::Off));
+
+    def = this->add("axis_bend", coFloat);
+    def->label = L("Max bend");
+    def->category = L("Others");
+    def->tooltip = L("How far a layer may leave its flat height. Waves, dome and tilt never use more than 1.75 mm. "
+        "The model decides too: low models get less.");
+    def->sidetext = "mm";
+    def->min = 0.2;
+    def->max = 3;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(1.5));
+
+    def = this->add("axis_max_angle", coFloat);
+    def->label = L("Max angle");
+    def->category = L("Others");
+    def->tooltip = L("The steepest a layer may get. A larger angle follows more of the top, but the flat tip of the nozzle can leave marks.");
+    def->sidetext = "\u00b0";
+    def->min = 1;
+    def->max = 15;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(10));
+
+    def = this->add("axis_direction", coFloat);
+    def->label = L("Direction");
+    def->category = L("Others");
+    def->tooltip = L("The direction of waves and tilt, seen from above. 0 is along X, 90 is along Y.");
+    def->sidetext = "\u00b0";
+    def->min = 0;
+    def->max = 360;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0));
+
     def = this->add("flush_into_infill", coBool);
     def->category = L("Flush options");
     def->label = L("Flush into objects' infill");
     def->tooltip = L("Purging after filament change will be done inside objects' infills. "
         "This may lower the amount of waste and decrease the print time. "
         "If the walls are printed with transparent filament, the mixed color infill will be seen outside. "
-        "It will not take effect, unless the prime tower is enabled.");
+        "It also works without a prime tower. Then what does not fit in the infill is flushed out as waste.");
     def->set_default_value(new ConfigOptionBool(false));
 
     def = this->add("flush_into_support", coBool);

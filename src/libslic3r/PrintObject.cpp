@@ -1860,6 +1860,8 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "slowdown_end_speed"
             || opt_key == "slowdown_end_acc" ) {
             invalidated |= m_print->invalidate_step(psGCodeExport);
+        } else if (opt_key == "axis_mode" || opt_key == "axis_bend" || opt_key == "axis_max_angle" || opt_key == "axis_direction") {
+            steps.emplace_back(posSlice);
         } else if (
                opt_key == "flush_into_infill"
             || opt_key == "flush_into_objects"

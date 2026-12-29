@@ -292,8 +292,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/IconManager.hpp
     GUI/GeoBridge.cpp
     GUI/GeoBridge.hpp
-    GUI/GeoPanel.cpp
-    GUI/GeoPanel.hpp
+    GUI/GeoTools.cpp
+    GUI/GeoTools.hpp
     GUI/MainFrame.cpp
     GUI/MainFrame.hpp
     GUI/BBLTopbar.cpp

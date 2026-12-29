@@ -1503,6 +1503,22 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             return {L("The spiral vase mode does not work when an object contains regions with different print settings."), nullptr, "spiral_mode"};
     }
 
+    // Geo Slicer: curved layers need the whole plate to themselves.
+    for (const PrintObject *object : m_objects)
+        if (object->config().axis_mode.value != AxisMode::Off) {
+            size_t copies = 0;
+            for (const PrintObject *other : m_objects)
+                copies += other->instances().size();
+            if (copies > 1)
+                return {L("Curved layers work with one object on the plate. Use one plate for each object, or set Layer shape to Flat layers."), object, "axis_mode"};
+            if (this->has_wipe_tower())
+                return {L("Curved layers do not work with a prime tower. Turn the prime tower off, or set Layer shape to Flat layers."), object, "axis_mode"};
+            if (object->has_raft())
+                return {L("Curved layers do not work with a raft. Remove the raft, or set Layer shape to Flat layers."), object, "axis_mode"};
+            if (object->is_mm_painted())
+                return {L("Curved layers do not work with painted colors yet. Set Layer shape to Flat layers."), object, "axis_mode"};
+        }
+
     // Cache of layer height profiles for checking:
     // 1) Whether all layers are synchronized if printing with wipe tower and / or unsynchronized supports.
     // 2) Whether layer height is constant for Organic supports.

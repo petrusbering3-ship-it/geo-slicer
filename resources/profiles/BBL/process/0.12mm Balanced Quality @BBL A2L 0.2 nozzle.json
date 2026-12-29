@@ -20,6 +20,8 @@
     "initial_layer_speed": [
         "16"
     ],
+    "enable_prime_tower": "0",
+    "flush_into_infill": "1",
     "prime_tower_brim_width": "-1",
     "slowdown_end_acc": [
         "1000"

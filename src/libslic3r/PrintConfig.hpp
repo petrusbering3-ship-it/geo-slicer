@@ -72,6 +72,9 @@ enum class NoiseType {
     Voronoi,
 };
 
+// Geo Slicer: how layers may leave the flat plane. In step with AxisSettings::Mode.
+enum class AxisMode { Off, Auto, FollowTop, Waves, Dome, Tilt };
+
 enum class FuzzySkinMode {
     Displacement,
     Extrusion,
@@ -595,6 +598,7 @@ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(GCodeFlavor)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(FuzzySkinType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(NoiseType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(FuzzySkinMode)
+CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(AxisMode)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(InfillPattern)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(IroningType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ConformalStagger)
@@ -1153,6 +1157,10 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionBool,               enable_circle_compensation))
     ((ConfigOptionFloat,              circle_compensation_manual_offset))
     ((ConfigOptionBool,               apply_scarf_seam_on_circles))
+    ((ConfigOptionEnum<AxisMode>,      axis_mode))
+    ((ConfigOptionFloat,               axis_bend))
+    ((ConfigOptionFloat,               axis_max_angle))
+    ((ConfigOptionFloat,               axis_direction))
     ((ConfigOptionBool,                flush_into_objects))
     // BBS
     ((ConfigOptionBool,                flush_into_infill))

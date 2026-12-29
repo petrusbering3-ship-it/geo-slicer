@@ -1120,6 +1120,7 @@ static std::vector<std::string> s_Preset_print_options {
     "prime_tower_side_scrape_point_spacing","prime_tower_side_scrape_along_length",
     "enable_circle_compensation", "circle_compensation_manual_offset", "apply_scarf_seam_on_circles",
     "wipe_tower_no_sparse_layers", "compatible_printers", "compatible_printers_condition", "inherits",
+    "axis_mode", "axis_bend", "axis_max_angle", "axis_direction",
     "flush_into_infill", "flush_into_objects", "flush_into_support","process_notes", "enable_mixed_color_sublayer",
     "process_nozzle_diameter_mode",
     // BBS
