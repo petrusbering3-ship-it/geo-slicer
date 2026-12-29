@@ -62,6 +62,7 @@ jobs:
           $bro = "$env:APPDATA/GeoSlicer/geo-bro"
           function Bro($h, $sek = 40) { $n = [guid]::NewGuid().ToString() + ".json"; [IO.File]::WriteAllText("$bro/ind/$n.tmp", ($h | ConvertTo-Json -Depth 6 -Compress)); Move-Item "$bro/ind/$n.tmp" "$bro/ind/$n"; for ($i = 0; $i -lt $sek * 2; $i++) { if (Test-Path "$bro/ud/$n") { return [IO.File]::ReadAllText("$bro/ud/$n") }; Start-Sleep -Milliseconds 500 }; "INTET SVAR" }
           $env:GALLIUM_DRIVER = "llvmpipe"
+          $film = Start-Process pwsh -ArgumentList "-NoProfile", "-WindowStyle", "Hidden", "-File", "geo/film.ps1" -WorkingDirectory (Get-Location) -PassThru -WindowStyle Hidden
           $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru
           for ($i = 0; $i -lt 60 -and -not (Test-Path "$bro/ind"); $i++) { Start-Sleep 2 }
           Start-Sleep 20
@@ -94,3 +95,10 @@ jobs:
           Remove-Item "$env:APPDATA/GeoSlicer" -Recurse -Force -ErrorAction SilentlyContinue
           $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 60; Skud 9
           "LEVER guide $(-not $p.HasExited)"
+          New-Item film/stop -Force | Out-Null; Start-Sleep 3; "DATA film $((Get-ChildItem film -Filter *.jpg).Count)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film
+          path: film/*.jpg
+          retention-days: 3
