@@ -78,15 +78,13 @@ jobs:
           function Ryd { for ($i = 0; $i -lt 5 -and (Bro @{goer='status'}) -match '"nr":1'; $i++) { Bro @{goer='fjern'; nr=1} | Out-Null } }
           function Ind($n) { Vis "$n aabn" (Bro @{goer='aabn'; fil="C:\geotest\$n.stl"} 90) }
           function Saet($v) { Vis indstil (Bro @{goer='indstil'; type='print'; vaerdier=$v}) }
-          function Slut { "LEVER $(-not $p.HasExited)"; if ($p.HasExited) { "SVAR kode $($p.ExitCode)"; Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "SVAR crash $($_.Message -replace '\s+', ' ')" }; Get-ChildItem "$env:APPDATA/GeoSlicer/log" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 25 | ForEach-Object { "LOG $_" } } } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 3 }
-          function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
+          function Slut { Get-ChildItem $env:TEMP -Directory | ForEach-Object { "DATA temp $($_.Name)" }; "LEVER $(-not $p.HasExited)"; if ($p.HasExited) { "SVAR kode $($p.ExitCode)"; Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "SVAR crash $($_.Message -replace '\s+', ' ')" }; Get-ChildItem "$env:APPDATA/GeoSlicer/log" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 25 | ForEach-Object { "LOG $_" } } } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 3 }
+          function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; Remove-Item "$env:TEMP/bamboo_model*", "$env:TEMP/*_model" -Recurse -Force -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
           Slut
-          Frisk box; Klik 285 520; Start-Sleep 3; Skud 2; Ind box; Regn box1; Saet @{axis_mode='waves'}; Regn box2; Skud 3; Klik 220 50; Start-Sleep 5; Skud 4; Slut
-          Frisk farver; Ind table; Saet @{enable_support=1; support_type='normal(auto)'; support_filament=2; support_interface_filament=2}; Regn farver; Skud 5; Slut
+          Frisk box; Klik 285 552; Start-Sleep 3; Skud 2; Ind dome; Klik 285 552; Start-Sleep 2; Klik 90 730; Start-Sleep 6; Skud 12; [Windows.Forms.SendKeys]::SendWait("{ESC}"); Start-Sleep 2; Slut; Frisk box2; Ind box; Regn box1; Saet @{axis_mode='waves'}; Regn box2; Skud 3; Klik 220 50; Start-Sleep 5; Skud 4; Slut
           Frisk vase; Klik 598 92; Start-Sleep 14; Skud 6; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 14; Skud 7; Vis vase (Bro @{goer='status'}); Regn vase; Skud 8; Slut
-          Frisk slet0; Ind dome; Vis slet0 (Bro @{goer='fjern'; nr=1}); Start-Sleep 3; Slut
-          Frisk slet1; Ind dome; Regn slet1; Vis slet1 (Bro @{goer='fjern'; nr=1}); Start-Sleep 3; Slut
-          Frisk objekter; Ind dome; Klik 175 442; Start-Sleep 5; Skud 10; Slut
+          Frisk vase2; Klik 598 92; Start-Sleep 14; Klik 640 430; Start-Sleep 1; Skud 11; Slut
+          Frisk objekter; Ind dome; Klik 176 473; Start-Sleep 5; Skud 10; Slut
           $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 20
           Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
           Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "LEVER webview $($_.Count)" }
