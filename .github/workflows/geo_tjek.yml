@@ -16,7 +16,7 @@ jobs:
           sparse-checkout: geo
       - uses: actions/download-artifact@v5
         with:
-          run-id: 52536703356
+          run-id: 52575033594
           github-token: ${{ github.token }}
           path: hent
       - name: Indhold
@@ -82,17 +82,12 @@ jobs:
           function Slut { Get-ChildItem $env:TEMP -Directory | ForEach-Object { "DATA temp $($_.Name)" }; "LEVER $(-not $p.HasExited)"; if ($p.HasExited) { "SVAR kode $($p.ExitCode)"; Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "SVAR crash $($_.Message -replace '\s+', ' ')" }; Get-ChildItem "$env:APPDATA/GeoSlicer/log" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 25 | ForEach-Object { "LOG $_" } } } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 3 }
           function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; Remove-Item "$env:TEMP/bamboo_model*", "$env:TEMP/*_model" -Recurse -Force -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
           Slut
-          Frisk dome; Ind dome; Klik 285 552; Start-Sleep 3; Klik 95 672; Start-Sleep 5; Skud 2; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 5; Skud 3; Vis axis (Bro @{goer='find'; type='print'; soeg='axis'}); Regn dome; Klik 246 50; Start-Sleep 6; Skud 4; Slut
-          Frisk vase; Klik 598 92; Start-Sleep 9; Klik 216 158; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 432 584; Start-Sleep 3; Skud 6; Klik 320 670; Start-Sleep 9; Skud 7; Regn vase; Klik 246 50; Start-Sleep 6; Skud 8; Slut
-          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 20
-          Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
-          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "LEVER webview $($_.Count)" }
-          "LEVER $(-not $p.HasExited)"
-          Get-ChildItem "$env:APPDATA/GeoSlicer" -ErrorAction SilentlyContinue | ForEach-Object { "DATA $($_.Name)" }
-          Stop-Process -Id $p.Id -Force; Start-Sleep 4
-          Remove-Item "$env:APPDATA/GeoSlicer" -Recurse -Force -ErrorAction SilentlyContinue
-          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 60; Skud 9
-          "LEVER guide $(-not $p.HasExited)"
+          Frisk dome; Ind dome; Klik 285 552; Start-Sleep 3; Klik 95 672; Start-Sleep 5; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 5; Skud 2; Klik 344 472; Start-Sleep 4; Skud 3; Regn dome; Klik 246 50; Start-Sleep 6; Skud 4
+          Klik 912 50; Start-Sleep 3; Skud 5; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Klik 130 50; Start-Sleep 3
+          Vis fjern (Bro @{goer='fjern'; nr=1}); Start-Sleep 3; Ind box; Start-Sleep 3; "LEVER efter fjern $(-not $p.HasExited)"
+          Saet @{axis_mode='waves'}; Start-Sleep 3; Skud 6; Regn box_grund
+          $nr = 0; foreach ($v in @{axis_start=5}, @{axis_start=0; axis_end=5}, @{axis_end=0; axis_waves=3}, @{axis_waves=0; axis_thickness='10%'}, @{axis_thickness='35%'; axis_step=0.3}) { $nr++; Saet $v; if ($nr -eq 3) { Start-Sleep 3; Skud 7 }; Regn "box_$nr" }
+          Klik 742 50; Start-Sleep 15; Skud 8; Slut
           New-Item film/stop -Force | Out-Null; Start-Sleep 3; "DATA film $((Get-ChildItem film -Filter *.jpg).Count)"
       - name: Film
         shell: pwsh
