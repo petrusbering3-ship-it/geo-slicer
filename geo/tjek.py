@@ -63,7 +63,23 @@ def read(name, path):
         print("SVAR %s: %s" % (name, [v[:200] for v in g if key in v][:1]))
 
 
-if sys.argv[1] == "lav":
+def linje(src, dst):
+    """Adds the line that Bambu Studio looks for before it reads the settings in a file."""
+    import hashlib
+    a = zipfile.ZipFile(src)
+    g = a.read("Metadata/plate_1.gcode").split(b"\n")
+    n = next(i for i, v in enumerate(g) if v.startswith(b"; GeoSlicer"))
+    print("SVAR hoved", g[:n + 3])
+    g.insert(n + 1, b"; BambuStudio compatible file, made by GeoSlicer")
+    g = b"\n".join(g)
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+        for i in a.namelist():
+            z.writestr(i, g if i == "Metadata/plate_1.gcode" else hashlib.md5(g).hexdigest().upper() if i.endswith("gcode.md5") else a.read(i))
+
+
+if sys.argv[1] == "linje":
+    linje(*sys.argv[2:])
+elif sys.argv[1] == "lav":
     stl("dome", dome())
     stl("box", box(0, 0, 0, 40, 40, 20))
     stl("table", box(0, 0, 0, 30, 30, 10) + box(-10, 0, 9.99, 40, 30, 14))
