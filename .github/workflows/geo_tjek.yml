@@ -83,7 +83,7 @@ jobs:
           function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; Remove-Item "$env:TEMP/bamboo_model*", "$env:TEMP/*_model" -Recurse -Force -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
           Slut
           Frisk dome; Ind dome; Klik 285 552; Start-Sleep 3; Klik 95 672; Start-Sleep 5; Skud 2; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 5; Skud 3; Vis axis (Bro @{goer='find'; type='print'; soeg='axis'}); Regn dome; Klik 246 50; Start-Sleep 6; Skud 4; Slut
-          Frisk vase; Klik 598 92; Start-Sleep 9; Klik 216 158; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 432 584; Start-Sleep 3; Skud 6; Klik 320 670; Start-Sleep 9; Skud 7; Regn vase; Klik 246 50; Start-Sleep 6; Skud 8; Slut
+          Frisk vase; Klik 598 92; Start-Sleep 9; Klik 216 158; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 162 670; Start-Sleep 2; Klik 432 584; Start-Sleep 3; Skud 6; Klik 320 670; Start-Sleep 9; Skud 7; Regn vase; Klik 246 50; Start-Sleep 6; Skud 8; Slut
           $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 20
           Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
           Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "LEVER webview $($_.Count)" }
@@ -94,9 +94,8 @@ jobs:
           $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 60; Skud 9
           "LEVER guide $(-not $p.HasExited)"
           New-Item film/stop -Force | Out-Null; Start-Sleep 3; "DATA film $((Get-ChildItem film -Filter *.jpg).Count)"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: film
-          path: film/*.jpg
-          retention-days: 3
+      - name: Film
+        shell: pwsh
+        run: |
+          pip install -q pillow imageio-ffmpeg
+          python geo/film.py
