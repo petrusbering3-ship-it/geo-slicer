@@ -293,6 +293,8 @@ set(SLIC3R_GUI_SOURCES
     GUI/GeoBridge.cpp
     GUI/GeoBridge.hpp
     GUI/GeoTools.cpp
+    GUI/GeoPrints.cpp
+    GUI/GeoPrints.hpp
     GUI/GeoTools.hpp
     GUI/MainFrame.cpp
     GUI/MainFrame.hpp

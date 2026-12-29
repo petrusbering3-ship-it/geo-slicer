@@ -67,10 +67,6 @@ private:
     bool                              m_asking { false };
 };
 
-// Hands the sliced plate to Bambu Connect, Bambu Lab's own program for prints from other slicers.
-// The print is checked and started there, never from here.
-void geo_send_to_bambu_connect();
-
 // A picture of the layers in the model on the plate, for the settings as they are right now.
 class GeoAxisPreview : public wxWindow
 {
@@ -88,9 +84,6 @@ private:
     wxString          m_text;
     double            m_width { 0. }, m_height { 0. };
 };
-
-// Opens the sliced plate in the real Bambu Studio, which has the login, the camera and the printer.
-void geo_open_in_bambu_studio();
 
 // Checks the model on the plate, tells what curved layers can do for it, and offers to turn them on.
 void geo_detect_axis(Tab *tab);

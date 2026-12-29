@@ -1,5 +1,6 @@
 #include "MainFrame.hpp"
 #include "GeoBridge.hpp"
+#include "GeoPrints.hpp"
 #include "GeoTools.hpp"
 #include "GLToolbar.hpp"
 #include <wx/panel.h>
@@ -1729,6 +1730,10 @@ void MainFrame::init_tabpanel()
     // Geo Slicer: last, so that no hard-coded tab index moves.
     if (wxGetApp().is_editor())
         m_tabpanel->AddPage(new GeoModels(m_tabpanel), _L("Models"), std::string("tab_models_active"), std::string("tab_models_active"), false);
+    if (wxGetApp().is_editor()) {
+        m_geo_prints = new GeoPrints(m_tabpanel);
+        m_tabpanel->AddPage(m_geo_prints, _L("Prints"), std::string("tab_prints_active"), std::string("tab_prints_active"), false);
+    }
 
     if (wxGetApp().is_editor() && m_geo_bridge == nullptr)
         m_geo_bridge = new GeoBridge();
@@ -2228,14 +2233,14 @@ wxBoxSizer* MainFrame::create_side_tools()
 
     /*slice*/
     m_slice_select = eSlicePlate;
-    m_print_select = ePrintPlate;
+    m_print_select = eOneClick;
 
     auto slice_panel = new wxPanel(this,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxTRANSPARENT_WINDOW);
     auto print_panel = new wxPanel(this,wxID_ANY,wxDefaultPosition,wxDefaultSize,wxTRANSPARENT_WINDOW);
 
     m_slice_btn = new SideButton(slice_panel, _L("Slice plate"), "");
     m_slice_option_btn = new SideButton(slice_panel, "", "sidebutton_dropdown", 0, FromDIP(14));
-    m_print_btn = new SideButton(print_panel, _L("Print plate"), "");
+    m_print_btn = new SideButton(print_panel, _L("One-click print"), "");
     m_print_option_btn = new SideButton(print_panel, "", "sidebutton_dropdown", 0, FromDIP(14));
 
     auto slice_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -2418,9 +2423,13 @@ wxBoxSizer* MainFrame::create_side_tools()
             else if (m_print_select == eUploadGcode)
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_UPLOAD_GCODE));
             else if (m_print_select == eBambuConnect)
-                CallAfter([]() { geo_send_to_bambu_connect(); });
+                CallAfter([]() { geo_print(GeoTarget::Connect); });
             else if (m_print_select == eBambuStudio)
-                CallAfter([]() { geo_open_in_bambu_studio(); });
+                CallAfter([]() { geo_print(GeoTarget::Studio); });
+            else if (m_print_select == eOneClick)
+                CallAfter([]() { geo_print(GeoTarget::Auto); });
+            else if (m_print_select == eAddToQueue)
+                CallAfter([]() { geo_print(GeoTarget::Queue); });
             else if (m_print_select == eExportSlicedFile)
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_EXPORT_SLICED_FILE));
             else if (m_print_select == eExportAllSlicedFile)
@@ -2596,6 +2605,30 @@ wxBoxSizer* MainFrame::create_side_tools()
                     this->Layout();
                     p->Dismiss();
                     });
+
+                // Geo Slicer: slices if needed, checks the print and opens it in the program that prints it.
+                SideButton* one_click_btn = new SideButton(p, _L("One-click print"), "");
+                one_click_btn->SetCornerRadius(0);
+                one_click_btn->Bind(wxEVT_BUTTON, [this, p](wxCommandEvent&) {
+                    m_print_btn->SetLabel(_L("One-click print"));
+                    m_print_select = eOneClick;
+                    m_print_enable = get_enable_print_status();
+                    m_print_btn->Enable(m_print_enable);
+                    this->Layout();
+                    p->Dismiss();
+                    });
+                p->append_button(one_click_btn);
+                SideButton* add_to_queue_btn = new SideButton(p, _L("Add to queue"), "");
+                add_to_queue_btn->SetCornerRadius(0);
+                add_to_queue_btn->Bind(wxEVT_BUTTON, [this, p](wxCommandEvent&) {
+                    m_print_btn->SetLabel(_L("Add to queue"));
+                    m_print_select = eAddToQueue;
+                    m_print_enable = get_enable_print_status();
+                    m_print_btn->Enable(m_print_enable);
+                    this->Layout();
+                    p->Dismiss();
+                    });
+                p->append_button(add_to_queue_btn);
 
                 // Geo Slicer: the real Bambu Studio has the login, the camera and the printer.
                 SideButton* bambu_studio_btn = new SideButton(p, _L("Print with Bambu Studio"), "");
@@ -2799,7 +2832,9 @@ bool MainFrame::get_enable_print_status()
             enable = false;
         enable = enable && !is_all_plates;
     }
-    else if (m_print_select == eExportSlicedFile || m_print_select == eBambuConnect || m_print_select == eBambuStudio)
+    else if (geo_print_selected())
+        enable = !m_plater->only_gcode_mode() && !is_all_plates && current_plate->has_printable_instances(); // they slice first if needed
+    else if (m_print_select == eExportSlicedFile)
     {
         if (!current_plate->is_slice_result_ready_for_export())
         {
@@ -2891,6 +2926,11 @@ void MainFrame::update_side_button_style()
     m_print_option_btn->SetMinSize(wxSize(FromDIP(24), FromDIP(24)));
 }
 
+bool MainFrame::geo_print_selected() const
+{
+    return m_print_select == eOneClick || m_print_select == eAddToQueue || m_print_select == eBambuConnect || m_print_select == eBambuStudio;
+}
+
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)
 {
     bool enable_print = true, enable_slice = true;
@@ -2900,7 +2940,7 @@ void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_sl
         if (m_slice_select == eSlicePlate)
             enable_slice = false;
     }
-    if (!can_print)
+    if (!can_print && !geo_print_selected())
         enable_print = false;
 
 
@@ -4711,8 +4751,8 @@ void MainFrame::on_config_changed(DynamicPrintConfig* config) const
 void MainFrame::set_print_button_to_default(PrintSelectType select_type)
 {
     if (select_type == PrintSelectType::ePrintPlate) {
-        m_print_btn->SetLabel(_L("Print plate"));
-        m_print_select = ePrintPlate;
+        m_print_btn->SetLabel(_L("One-click print"));
+        m_print_select = eOneClick;
         if (m_print_enable)
             m_print_enable = get_enable_print_status();
         m_print_btn->Enable(m_print_enable);

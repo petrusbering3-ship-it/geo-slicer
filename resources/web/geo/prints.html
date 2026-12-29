@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Prints</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--soft:#f4f4f4;--line:#dbdbdb;--ink:#262e30;--dim:#6b6b6b;--acc:#00ae42;--hov:#1b8844;--pic:#c6cad1;--bad:#c62828}
+:root.dark{color-scheme:dark;--bg:#2d2d31;--soft:#38383e;--line:#4a4a51;--ink:#efeff0;--dim:#b3b3b5;--acc:#21a452;--hov:#1c8a46;--pic:#6b6b76;--bad:#ff9d8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:13px/1.45 "HarmonyOS Sans SC","Segoe UI",sans-serif;user-select:none}
+main{max-width:1240px;margin:0 auto;padding:22px 24px 40px;display:grid;gap:30px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:34px}
+h1{font-size:17px;font-weight:600;margin:0}header p{margin:0;color:var(--dim);flex:1}
+button{font:inherit;color:inherit;background:var(--soft);border:1px solid transparent;border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover:enabled{border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.go{background:var(--acc);color:#fff}.go:hover:enabled{background:var(--hov);border-color:transparent}
+#next{border-radius:17px;padding:7px 20px;font-weight:600}
+.sure{color:var(--bad);border-color:var(--bad)}
+#queue{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}
+#queue li{display:flex;align-items:center;gap:12px;padding:8px 12px}#queue li+li{border-top:1px solid var(--line)}
+#queue b{width:18px;color:var(--dim);font-weight:400}#queue .t{flex:1}
+#queue .pic{width:44px;height:44px;border-radius:5px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:20px 16px}
+.pic{background:var(--pic);border-radius:8px;aspect-ratio:1;width:100%;overflow:hidden;display:block}
+.pic img{width:100%;height:100%;object-fit:contain;display:block}
+.n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d{color:var(--dim)}
+article .n{margin-top:8px}article .b{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.none{margin:0;padding:22px;border:1px dashed var(--line);border-radius:8px;color:var(--dim)}
+</style></head><body><main>
+<section aria-labelledby="hq"><header><h1 id="hq">Queue</h1><p id="qi"></p><button id="next" class="go">Next print</button></header><div id="q"></div></section>
+<section aria-labelledby="hp"><header><h1 id="hp">My prints</h1><p id="pi"></p></header><div id="p"></div></section>
+</main><script>
+"use strict";
+{
+const ua = navigator.userAgent;
+if (ua.includes("(dark)") || (!ua.includes("(light)") && location.search.includes("dark"))) document.documentElement.classList.add("dark");
+const $ = i => document.getElementById(i), pics = {};
+let state = { prints: [], queue: [], program: "" };
+const post = (command, more) => window.wx?.postMessage(JSON.stringify({ command, ...more }));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const button = (text, title, click, cls) => { const b = el("button", cls, text); b.title = title; b.onclick = click; return b; };
+const time = m => m < 60 ? Math.max(1, m) + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "");
+const grams = g => (g < 10 ? g.toFixed(1) : Math.round(g)) + " g";
+const when = s => {
+  const d = new Date(s * 1000), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  return (days <= 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })) + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+const opened = n => !n ? "Not opened for printing yet" : n === 1 ? "Opened for printing once" : "Opened for printing " + n + " times";
+const picture = id => { const box = el("span", "pic"); if (pics[id]) { const i = el("img"); i.src = pics[id]; i.alt = ""; box.append(i); } return box; };
+const numbers = p => time(p.minutes || 0) + ", " + grams(p.grams || 0);
+
+function draw() {
+  const { prints, queue, program } = state, byId = Object.fromEntries(prints.map(p => [p.id, p]));
+  const where = program || "Bambu Connect";
+  const waiting = queue.map(id => byId[id]).filter(Boolean);
+  $("next").disabled = !waiting.length;
+  $("next").title = "Opens the first one in " + where;
+  $("qi").textContent = waiting.length ? time(waiting.reduce((s, p) => s + (p.minutes || 0), 0)) + " and " + grams(waiting.reduce((s, p) => s + (p.grams || 0), 0)) + " in all" : "";
+  if (waiting.length) {
+    const ul = el("ol"); ul.id = "queue";
+    queue.forEach((id, i) => {
+      const p = byId[id]; if (!p) return;
+      const li = el("li"), t = el("div", "t"), up = button("Move up", "Print this earlier", () => post("geo_up", { index: i }));
+      up.disabled = i === 0;
+      t.append(el("div", "n", p.name), el("div", "d", numbers(p)));
+      li.append(el("b", "", i + 1), picture(id), t, up, button("Remove", "Take it out of the queue. The print stays in My prints.", () => post("geo_unqueue", { index: i })));
+      ul.append(li);
+    });
+    $("q").replaceChildren(ul);
+  } else
+    $("q").replaceChildren(el("p", "none", "The queue is empty. Choose Add to queue on a print below, or in the menu next to the print button."));
+
+  $("pi").textContent = prints.length ? "Print again without slicing. The settings are the same as last time." : "";
+  if (!prints.length) { $("p").replaceChildren(el("p", "none", "Nothing here yet. Everything you print from Geo Slicer is saved here, ready to print again.")); return; }
+  const list = el("div"); list.id = "list";
+  for (const p of prints) {
+    const card = el("article"), row = el("div", "b"), name = el("div", "n", p.name);
+    name.title = p.name;
+    const del = button("Delete", "Remove the print and its file", () => {
+      if (del.dataset.sure) return post("geo_delete", { id: p.id });
+      del.dataset.sure = 1; del.textContent = "Really delete?"; del.classList.add("sure");
+      setTimeout(() => { delete del.dataset.sure; del.textContent = "Delete"; del.classList.remove("sure"); }, 4000);
+    });
+    row.append(button(p.opened ? "Print again" : "Print", "Opens it in " + where, () => post("geo_print", { id: p.id }), "go"), button("Add to queue", "Print it later", () => post("geo_queue", { id: p.id })), del);
+    card.append(picture(p.id), name, el("div", "d", numbers(p)), el("div", "d", when(p.when)), el("div", "d", opened(p.opened)), row);
+    list.append(card);
+  }
+  $("p").replaceChildren(list);
+}
+$("next").onclick = () => post("geo_next");
+let soon = 0;
+window.geoState = s => { state = s; draw(); };
+window.geoPicture = (id, data) => { pics[id] = "data:image/png;base64," + data; clearTimeout(soon); soon = setTimeout(draw, 30); };
+draw();
+post("geo_ready");
+}
+</script></body></html>

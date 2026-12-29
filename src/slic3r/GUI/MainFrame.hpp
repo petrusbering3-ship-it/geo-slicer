@@ -95,6 +95,7 @@ protected:
 
 class GeoBridge;
 class GeoVaseDialog;
+class GeoPrints;
 
 class MainFrame : public DPIFrame
 {
@@ -287,7 +288,9 @@ public:
         eSendMultiApp        = 10,
         eSendMultiAppAll     = 11,
         eBambuConnect        = 12,
-        eBambuStudio         = 13
+        eBambuStudio         = 13,
+        eOneClick            = 14,
+        eAddToQueue          = 15
     };
 
     void update_layout();
@@ -296,6 +299,7 @@ public:
 	void 		shutdown();
 
     Plater*     plater() { return m_plater; }
+    GeoPrints*  geo_prints() { return m_geo_prints; }
 
     // BBS
     BBLTopbar* topbar() { return m_topbar; }
@@ -439,6 +443,7 @@ public:
     // Geo Slicer: the connector for Claude, and the menu behind the vase icon.
     GeoBridge*            m_geo_bridge { nullptr };
     GeoVaseDialog*        m_geo_vase { nullptr };
+    GeoPrints*            m_geo_prints { nullptr }; // owned by the tabs
     void                  show_vase_dialog();
     PrinterWebView*       m_printer_view{nullptr};
     wxLogWindow*          m_log_window { nullptr };
@@ -477,6 +482,8 @@ public:
     mutable bool          m_print_enable{ true };
     bool get_enable_slice_status();
     bool get_enable_print_status();
+    // One of Geo Slicer's own choices in the print menu.
+    bool        geo_print_selected() const;
     //BBS
     void update_side_button_style();
     void update_slice_print_status(SlicePrintEventType event, bool can_slice = true, bool can_print = true);
