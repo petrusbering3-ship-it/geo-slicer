@@ -9,7 +9,7 @@ permissions:
 jobs:
   tjek:
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v6
         with:
@@ -76,16 +76,18 @@ jobs:
           function Klik($x, $y) { [Geo.Mus]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 1; [Geo.Mus]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120; [Geo.Mus]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
           function Regn($n) { Vis "$n beregn" (Bro @{goer='beregn'}); for ($i = 0; $i -lt 50; $i++) { Start-Sleep 3; $r = Bro @{goer='status'}; if ($r -match '"beregnet":true' -or $r -match 'INTET') { break } }; Vis "$n" $r; Vis "$n gem" (Bro @{goer='gem'; fil="C:\geotest\$n.gcode.3mf"} 60); if (Test-Path "C:/geotest/$n.gcode.3mf") { python geo/tjek.py $n "C:/geotest/$n.gcode.3mf" } }
           function Ryd { for ($i = 0; $i -lt 5 -and (Bro @{goer='status'}) -match '"nr":1'; $i++) { Bro @{goer='fjern'; nr=1} | Out-Null } }
-          function Ind($n) { Ryd; Vis "$n aabn" (Bro @{goer='aabn'; fil="C:\geotest\$n.stl"} 90) }
+          function Ind($n) { Vis "$n aabn" (Bro @{goer='aabn'; fil="C:\geotest\$n.stl"} 90) }
           function Saet($v) { Vis indstil (Bro @{goer='indstil'; type='print'; vaerdier=$v}) }
-          Klik 300 520; Start-Sleep 3; Skud 2
-          Ind dome; Regn dome0; Saet @{axis_mode='auto'}; Regn dome1; Skud 3
-          Ind box; Regn box1; Saet @{axis_mode='waves'}; Regn box2; Skud 4
-          Ind table; Saet @{axis_mode='off'; enable_support=1; support_type='normal(auto)'; support_filament=2; support_interface_filament=2}; Regn farver; Skud 5
-          Ryd; Saet @{enable_support=0; support_filament=0; support_interface_filament=0}
-          Klik 60 50; Start-Sleep 2; Klik 93 50; Start-Sleep 3; Klik 598 92; Start-Sleep 12; Skud 6
-          [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 12; Skud 7; Vis vase (Bro @{goer='status'})
-          Regn vase; Skud 8
+          function Slut { "LEVER $(-not $p.HasExited)"; if ($p.HasExited) { "SVAR kode $($p.ExitCode)"; Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "SVAR crash $($_.Message -replace '\s+', ' ')" }; Get-ChildItem "$env:APPDATA/GeoSlicer/log" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 25 | ForEach-Object { "LOG $_" } } } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 3 }
+          function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
+          Slut
+          Frisk box; Klik 285 520; Start-Sleep 3; Skud 2; Ind box; Regn box1; Saet @{axis_mode='waves'}; Regn box2; Skud 3; Klik 220 50; Start-Sleep 5; Skud 4; Slut
+          Frisk farver; Ind table; Saet @{enable_support=1; support_type='normal(auto)'; support_filament=2; support_interface_filament=2}; Regn farver; Skud 5; Slut
+          Frisk vase; Klik 598 92; Start-Sleep 14; Skud 6; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 14; Skud 7; Vis vase (Bro @{goer='status'}); Regn vase; Skud 8; Slut
+          Frisk slet0; Ind dome; Vis slet0 (Bro @{goer='fjern'; nr=1}); Start-Sleep 3; Slut
+          Frisk slet1; Ind dome; Regn slet1; Vis slet1 (Bro @{goer='fjern'; nr=1}); Start-Sleep 3; Slut
+          Frisk objekter; Ind dome; Klik 175 442; Start-Sleep 5; Skud 10; Slut
+          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 20
           Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
           Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { "LEVER webview $($_.Count)" }
           "LEVER $(-not $p.HasExited)"
