@@ -321,7 +321,7 @@ json GeoBridge::handle(const json &req)
             throw std::runtime_error("The plate is empty");
         if (!wxGetApp().check_slice_version_policy())
             throw std::runtime_error("The program may not slice right now");
-        plater->update(true, true);
+        plater->update(false, true); // an error from before the last change must not stop this
         wxPostEvent(plater, SimpleEvent(EVT_GLTOOLBAR_SLICE_PLATE));
         return {{"ok", true}};
     }

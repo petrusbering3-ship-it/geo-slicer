@@ -2605,6 +2605,8 @@ void GCode::_do_export(Print& print, GCodeOutputStream &file, ThumbnailsGenerato
     file.write_format("; HEADER_BLOCK_START\n");
     // Write information on the generator.
     file.write_format("; %s\n", Slic3r::header_slic3r_generated().c_str());
+    // Bambu Studio only reads the settings of a finished file, and so shows the right print time, if a line starts with its name.
+    file.write_format("; BambuStudio compatible file, made by %s\n", SLIC3R_APP_NAME);
     //BBS: total estimated printing time
     file.write_format(";%s\n", GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Estimated_Printing_Time_Placeholder).c_str());
     //BBS: total layer number
