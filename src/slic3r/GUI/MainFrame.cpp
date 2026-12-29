@@ -1237,6 +1237,15 @@ void MainFrame::shutdown()
     // language after a switch.
     ParamTooltip::Shutdown();
 
+    // Geo Slicer: a language switch makes a new frame while the old one waits to be destroyed,
+    // and two bridges must not answer the same requests.
+    delete m_geo_bridge;
+    m_geo_bridge = nullptr;
+    if (m_geo_vase != nullptr) {
+        m_geo_vase->Destroy();
+        m_geo_vase = nullptr;
+    }
+
 #ifdef __APPLE__
     if (m_sync_dialog_pending_activate) {
         wxGetApp().Unbind(wxEVT_ACTIVATE_APP, &MainFrame::on_activate_app_show_sync_dialog, this);
@@ -1335,8 +1344,7 @@ void MainFrame::show_vase_dialog()
 {
     if (m_geo_vase == nullptr)
         m_geo_vase = new GeoVaseDialog(this);
-    m_geo_vase->Show();
-    m_geo_vase->Raise();
+    m_geo_vase->Popup();
 }
 
 void MainFrame::update_title()
@@ -3020,6 +3028,9 @@ void MainFrame::on_sys_color_changed()
     // Skip if DiffPresetDialog was never opened (lazy creation).
     if (m_diff_dialog)
         m_diff_dialog->on_sys_color_changed();
+
+    if (m_geo_vase != nullptr)
+        wxGetApp().UpdateDlgDarkUI(m_geo_vase);
 
     WebView::RecreateAll();
 

@@ -1,6 +1,7 @@
 #include "AdaptiveLayerMerge.hpp"
 #include "ElephantFootCompensation.hpp"
 #include "I18N.hpp"
+#include "format.hpp"
 #include "Layer.hpp"
 #include "MultiMaterialSegmentation.hpp"
 #include "Print.hpp"
@@ -347,6 +348,8 @@ static std::vector<std::vector<ExPolygons>> slices_to_regions(
     // It is up to the model designer to handle these overlaps.
     const bool                                                clip_multipart_objects,
     const bool                                                order_independent_overlap_carving,
+    // Curved layers move the slices away from the height in the bounding box, by up to this much.
+    const float                                               z_margin,
     const std::function<void()>                              &throw_on_cancel_callback)
 {
     model_volumes_sort_by_id(model_volumes);
@@ -378,7 +381,7 @@ static std::vector<std::vector<ExPolygons>> slices_to_regions(
                     std::vector<int> printable_region_ids;
                     for (int idx_region = 0; idx_region < int(layer_range.volume_regions.size()); ++ idx_region) {
                         const PrintObjectRegions::VolumeRegion &region = layer_range.volume_regions[idx_region];
-                        if (region.bbox->min().z() <= z && region.bbox->max().z() >= z) {
+                        if (region.bbox->min().z() - z_margin <= z && region.bbox->max().z() + z_margin >= z) {
                             if (region.model_volume->is_model_part())
                                 printable_region_ids.push_back(idx_region);
                             if (idx_first_printable_region == -1 && region.model_volume->is_model_part()) {
@@ -388,7 +391,7 @@ static std::vector<std::vector<ExPolygons>> slices_to_regions(
                                 // Test for overlap with some other region.
                                 for (int idx_region2 = idx_first_printable_region; idx_region2 < idx_region; ++ idx_region2) {
                                     const PrintObjectRegions::VolumeRegion &region2 = layer_range.volume_regions[idx_region2];
-                                    if (region2.bbox->min().z() <= z && region2.bbox->max().z() >= z && overlap_in_xy(*region.bbox, *region2.bbox)) {
+                                    if (region2.bbox->min().z() - z_margin <= z && region2.bbox->max().z() + z_margin >= z && overlap_in_xy(*region.bbox, *region2.bbox)) {
                                         complex = true;
                                         break;
                                     }
@@ -2138,6 +2141,20 @@ AxisSettings PrintObject::axis_settings() const
     return out;
 }
 
+// Geo Slicer: tells what happened with the curved layers. Empty: the user got what they asked for.
+static std::string axis_result_message(const AxisSettings &settings, const AxisField &field)
+{
+    const bool automatic = settings.mode == AxisSettings::Auto;
+    if (!field.active())
+        return (automatic ? L("Auto detect chose flat layers.") : L("Curved layers are not used here.")) + std::string(" ") + field.reason();
+    if (automatic)
+        return Slic3r::format(L("Auto detect chose curved layers. They bend up to %.1f mm, at most %.0f degrees, and make %.0f%% of the top smooth."),
+            field.bend(), field.angle(), 100. * field.gain());
+    if (field.loss() > 0.05)
+        return L("Curved layers are on. Some flat faces of the model may get small steps.");
+    return {};
+}
+
 // this should be idempotent
 void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_segment_ms_out)
 {
@@ -2161,7 +2178,7 @@ void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_se
     std::vector<float>                   slice_zs      = zs_from_layers(m_layers);
     std::vector<VolumeSlices> objSliceByVolume;
     m_axis_field.reset();
-    if (const AxisSettings axis = this->axis_settings(); axis.mode != AxisSettings::Off) {
+    if (const AxisSettings axis = this->axis_settings(); axis.mode != AxisSettings::Off && this->print()->objects().size() == 1 && this->instances().size() == 1) {
         print->set_status(8, L("Looking for curved layers"));
         indexed_triangle_set whole;
         for (const ModelVolume *volume : this->model_object()->volumes)
@@ -2172,6 +2189,8 @@ void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_se
             }
         m_axis_field = AxisField::detect(whole, axis);
         BOOST_LOG_TRIVIAL(info) << "Axis: " << m_axis_field->reason() << " bend " << m_axis_field->bend() << " angle " << m_axis_field->angle() << " gain " << m_axis_field->gain();
+        if (const std::string message = axis_result_message(axis, *m_axis_field); !message.empty())
+            this->active_step_add_warning(PrintStateBase::WarningLevel::NON_CRITICAL, message);
         throw_on_cancel_callback();
     }
     if (!slice_zs.empty()) {
@@ -2193,6 +2212,7 @@ void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_se
         std::move(objSliceByVolume),
         PrintObject::clip_multipart_objects,
         print->config().enable_order_independent_overlap_carving.value,
+        m_axis_field && m_axis_field->active() ? float(m_axis_field->bend()) : 0.f,
         throw_on_cancel_callback);
 
     for (size_t region_id = 0; region_id < region_slices.size(); ++ region_id) {

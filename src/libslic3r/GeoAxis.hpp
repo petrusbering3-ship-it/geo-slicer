@@ -51,7 +51,7 @@ public:
     // How far printed parts may stand above the flat height of the layer.
     double             rise() const { return m_shape == AxisShape::Flat || m_shape == AxisShape::FollowTop ? 0. : m_bend; }
     double             angle() const { return m_angle; }
-    // Share of the top (0..1) that turns from steps into smooth, and share of flat faces that would get steps.
+    // Areas compared with the whole top: what turns from steps into smooth, and which flat faces would get steps.
     double             gain() const { return m_gain; }
     double             loss() const { return m_loss; }
     const std::string &reason() const { return m_reason; } // English, for the user
@@ -59,6 +59,9 @@ public:
     double z(double x, double y, double L) const;          // flat height -> real height
     double flat(double x, double y, double z) const;       // real height -> flat height
     double stretch(double x, double y, double L) const;    // local layer height / flat layer height
+    bool   bends(double L) const { return active() && weight(L) != 0.; } // false where the layer is flat
+    // No layer up to L reaches higher than this, anywhere.
+    double clear(double L) const { return active() ? L + rise() * weight(L) : L; }
 
     // Bend a mesh the opposite way. Long edges are split first, on both sides alike, so no gaps open.
     indexed_triangle_set flatten(const indexed_triangle_set &its) const;
@@ -93,13 +96,18 @@ public:
 
 private:
     void line(const char *begin, const char *end, std::string &out);
-    void segment(double x, double y, double L, double e, bool has_e, std::string &out);
+    void segment(double x, double y, double L, double e, bool has_e, double k, std::string &out);
+    void speed(double f, double run, double dz, std::string &out);
+    void lift(double z, std::string &out);
+    void go_back(double x, double y, double L, std::string &out);
 
     std::shared_ptr<const AxisField> m_field;
     double m_sx, m_sy, m_max_z_speed;
     double m_x = 0., m_y = 0., m_L = 0., m_e = 0., m_f = 0., m_real = 0., m_sent_f = -1., m_e_out = 0.;
-    double m_height = 0.2, m_steepest = 0.;
+    double m_height = 0.2, m_steepest = 0., m_e_rest = 0.;
+    double m_printed = 0.; // the highest flat height printed so far
     bool   m_known_xy = false, m_known_z = false, m_relative_e, m_relative_xyz = false;
+    bool   m_lost = false; // the printer's own codes moved the head, so nobody knows where it is
     int    m_raw = 0;
 };
 

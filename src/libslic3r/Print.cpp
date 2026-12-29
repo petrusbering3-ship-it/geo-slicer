@@ -1414,6 +1414,136 @@ int Print::get_config_index(int filament_id, int layer_id, const std::vector<std
     }
 }
 
+// Geo Slicer: checks for curved layers. An error is returned, warnings are added to the list.
+static StringObjectException validate_axis(const Print &print, const PrintObject &object, std::vector<StringObjectException> *warnings)
+{
+    const PrintConfig       &config = print.config();
+    const PrintObjectConfig &own    = object.config();
+    const AxisMode           mode   = own.axis_mode.value;
+    if (mode == AxisMode::Off)
+        return {};
+
+    // Jump to the object's page only when the object has its own value. Otherwise jump to the settings of the whole print.
+    auto where = [&object](const char *key) -> const ObjectBase * { return object.model_object()->config.has(key) ? &object : nullptr; };
+
+    size_t copies = 0;
+    for (const PrintObject *other : print.objects())
+        copies += other->instances().size();
+    if (copies > 1)
+        return {L("Curved layers work with only one object on the plate. Move the other objects to their own plates, or set Layer shape to Flat layers."), where("axis_mode"), "axis_mode"};
+    if (config.filament_diameter.size() > 1 && object.is_mm_painted())
+        return {L("Curved layers do not work with painted colors yet. Remove the paint, or set Layer shape to Flat layers."), where("axis_mode"), "axis_mode"};
+    if (object.has_raft())
+        return {L("Curved layers do not work with a raft. Set Raft layers to 0, or set Layer shape to Flat layers."), where("raft_layers"), "raft_layers"};
+    if (print.has_wipe_tower()) {
+        if (print.enable_timelapse_print())
+            return {L("Smooth timelapse needs a prime tower, and curved layers do not work with one. Set Timelapse to Instant, or set Layer shape to Flat layers."), nullptr, "timelapse_type"};
+        if (config.enable_wrapping_detection.value)
+            return {L("Clumping detection needs a prime tower, and curved layers do not work with one. Turn clumping detection off, or set Layer shape to Flat layers."), nullptr, "enable_wrapping_detection"};
+        return {L("Curved layers do not work with a prime tower. Turn the prime tower off, or set Layer shape to Flat layers."), nullptr, "enable_prime_tower"};
+    }
+
+    // Auto detect has already looked at this model and chose flat layers, so there is nothing to warn about.
+    if (object.is_step_done(posSlice))
+        if (const auto field = object.axis_field(); field && !field->active())
+            return {};
+
+    // The same limits as in AxisField::detect(): low models bend less.
+    const bool   follow = mode == AxisMode::Auto || mode == AxisMode::FollowTop;
+    const double height = unscale<double>(object.size().z());
+    const double span   = std::max(0.1, follow ? height - AxisField::FLAT_BOTTOM - 1.6 : 0.45 * (height - 2. * AxisField::FLAT_BOTTOM));
+    const double bend   = std::min({own.axis_bend.value, follow ? AxisField::MAX_BEND : AxisField::MAX_WAVE, AxisField::MAX_THICKNESS * span / 1.5});
+    if (bend < 0.15)
+        return {}; // too low to bend: it is printed with flat layers, and the result says why
+
+    // Printed parts next to the nozzle stand higher than its tip. Only the thin nozzle may be that low, never the wide hotend.
+    // Waves, dome and tilt go both up and down, so there the difference is twice the bend.
+    const double clear = config.nozzle_height.value - 0.4;
+    if ((follow ? bend : 2. * bend) > clear + EPSILON) {
+        const double most = std::floor((follow ? clear : clear / 2.) * 10. + EPSILON) / 10.;
+        if (most < 0.2)
+            return {L("The nozzle of this printer is too short for curved layers. Set Layer shape to Flat layers."), where("axis_mode"), "axis_mode"};
+        return {Slic3r::format(L("The hotend could hit the print, because the nozzle of this printer is short. Set Max bend to %.1f mm or less."), most), where("axis_bend"), "axis_bend"};
+    }
+
+    if (warnings == nullptr)
+        return {};
+    auto warn = [warnings, &where](std::string text, const char *key, std::string link, bool object_setting) {
+        StringObjectException warning;
+        warning.string     = std::move(text);
+        warning.object     = object_setting ? where(key) : nullptr;
+        warning.opt_key    = key;
+        warning.is_warning = true;
+        warning.hypetext   = std::move(link);
+        warnings->push_back(std::move(warning));
+    };
+
+    if (print.enable_timelapse_print())
+        warn(L("Smooth timelapse needs a prime tower, and curved layers do not work with one. The print can get small blobs. Set Timelapse to Instant."), "timelapse_type", L("Jump to: Timelapse"), false);
+    if (config.enable_wrapping_detection.value)
+        warn(L("Clumping detection needs a prime tower, and curved layers do not work with one. The print can get small blobs. Turn clumping detection off."), "enable_wrapping_detection", L("Jump to: Clumping detection"), false);
+
+    if (follow) {
+        for (const PrintRegion &region : object.all_regions())
+            if (region.config().ironing_type.value != IroningType::NoIroning) {
+                warn(L("Ironing can scratch curved layers, because the tip of the nozzle is flat. Turn ironing off for a cleaner top."), "ironing_type", L("Jump to: Ironing"), true);
+                break;
+            }
+    } else {
+        // Only shapes that go up can make layers thicker.
+        const double thicker = 1. + 1.5 * bend / span;
+        const double limit   = 0.9 * *std::min_element(config.nozzle_diameter.values.begin(), config.nozzle_diameter.values.end());
+        if (own.layer_height.value * thicker > limit + EPSILON)
+            warn(Slic3r::format(L("Some curved layers get too thick for this nozzle and may not stick well. Set Layer height to %.2f mm or less."), std::floor(limit / thicker * 100. + EPSILON) / 100.),
+                 "layer_height", L("Jump to: Layer height"), true);
+    }
+
+    const ModelObject &model = *object.model_object();
+    if ((object.has_support() && model.is_fdm_support_painted()) || model.is_seam_painted() || model.is_fuzzy_skin_painted())
+        warn(Slic3r::format(L("Painted supports, seams and fuzzy skin can end up to %.1f mm too high or too low on curved layers. Check them in the preview."), bend), "axis_mode", L("Jump to: Layer shape"), true);
+    if (!model.layer_config_ranges.empty())
+        warn(Slic3r::format(L("Height ranges can start and stop up to %.1f mm too high or too low on curved layers. Check them in the preview."), bend), "axis_mode", L("Jump to: Layer shape"), true);
+    return {};
+}
+
+// Geo Slicer: flushing into infill needs infill. Without it all of the old color goes out as waste.
+static void validate_flush(const Print &print, std::vector<StringObjectException> &warnings)
+{
+    const PrintConfig &config = print.config();
+    if (print.has_wipe_tower() || config.spiral_mode.value || (config.print_sequence.value == PrintSequence::ByObject && print.objects().size() > 1))
+        return;
+    // Support filament and soluble filament are never flushed into the model.
+    size_t colors = 0;
+    for (const unsigned int filament : expand_mixed_filaments(print.extruders(true), config.filament_is_mixed.values, config.filament_mixed_components.values))
+        if (!config.filament_is_support.get_at(filament) && !config.filament_soluble.get_at(filament))
+            ++colors;
+    if (colors < 2)
+        return;
+
+    bool wanted = false;
+    for (const PrintObject *object : print.objects()) {
+        const PrintObjectConfig &own = object->config();
+        wanted |= own.flush_into_infill.value;
+        if (own.flush_into_objects.value)
+            return;
+        if (own.flush_into_support.value && object->has_support() && (own.support_filament.value == 0 || own.support_interface_filament.value == 0))
+            return;
+        // Above 95 % the infill is printed solid, and solid infill is not used for flushing.
+        if (own.flush_into_infill.value)
+            for (const PrintRegion &region : object->all_regions())
+                if (region.config().sparse_infill_density.value > 0. && region.config().sparse_infill_density.value <= 95.)
+                    return;
+    }
+    if (!wanted)
+        return;
+    StringObjectException warning;
+    warning.string     = L("The old color cannot be flushed into this model, because it has no sparse infill. All of it becomes waste. Set Sparse infill density to about 15%.");
+    warning.opt_key    = "sparse_infill_density";
+    warning.is_warning = true;
+    warning.hypetext   = L("Jump to: Sparse infill density");
+    warnings.push_back(std::move(warning));
+}
+
 // Precondition: Print::validate() requires the Print::apply() to be called its invocation.
 //BBS: refine seq-print validation logic
 StringObjectException Print::validate(std::vector<StringObjectException> *warnings, Polygons* collison_polygons, std::vector<std::pair<Polygon, float>>* height_polygons) const
@@ -1465,7 +1595,9 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
 
     if (m_config.enable_prime_tower) {
     } else {
-        if (m_config.enable_wrapping_detection && warnings!=nullptr) {
+        // Geo Slicer: curved layers cannot have a prime tower, so validate_axis() gives its own advice.
+        const bool curved = std::any_of(m_objects.begin(), m_objects.end(), [](const PrintObject *object) { return object->config().axis_mode.value != AxisMode::Off; });
+        if (m_config.enable_wrapping_detection && !curved && warnings!=nullptr) {
             StringObjectException warningtemp;
             warningtemp.string     = L("Prime tower is required for clumping detection; otherwise, there may be flaws on the model.");
             warningtemp.opt_key    = "enable_prime_tower";
@@ -1503,21 +1635,12 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             return {L("The spiral vase mode does not work when an object contains regions with different print settings."), nullptr, "spiral_mode"};
     }
 
-    // Geo Slicer: curved layers need the whole plate to themselves.
+    // Geo Slicer: what curved layers cannot do blocks slicing, what is only risky gives a warning.
     for (const PrintObject *object : m_objects)
-        if (object->config().axis_mode.value != AxisMode::Off) {
-            size_t copies = 0;
-            for (const PrintObject *other : m_objects)
-                copies += other->instances().size();
-            if (copies > 1)
-                return {L("Curved layers work with one object on the plate. Use one plate for each object, or set Layer shape to Flat layers."), object, "axis_mode"};
-            if (this->has_wipe_tower())
-                return {L("Curved layers do not work with a prime tower. Turn the prime tower off, or set Layer shape to Flat layers."), object, "axis_mode"};
-            if (object->has_raft())
-                return {L("Curved layers do not work with a raft. Remove the raft, or set Layer shape to Flat layers."), object, "axis_mode"};
-            if (object->is_mm_painted())
-                return {L("Curved layers do not work with painted colors yet. Set Layer shape to Flat layers."), object, "axis_mode"};
-        }
+        if (const StringObjectException error = validate_axis(*this, *object, warnings); !error.string.empty())
+            return error;
+    if (warnings != nullptr)
+        validate_flush(*this, *warnings);
 
     // Cache of layer height profiles for checking:
     // 1) Whether all layers are synchronized if printing with wipe tower and / or unsynchronized supports.

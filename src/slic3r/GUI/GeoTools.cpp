@@ -1,5 +1,6 @@
 #include "GeoTools.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <vector>
 
@@ -10,6 +11,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <wx/display.h>
 #include <wx/sizer.h>
 
 #include "libslic3r/GeoAxis.hpp"
@@ -27,7 +29,9 @@
 #include "PartPlate.hpp"
 #include "Plater.hpp"
 #include "Tab.hpp"
+#include "Widgets/Label.hpp"
 #include "Widgets/WebView.hpp"
+#include "Widgets/WebViewWatcher.hpp"
 
 namespace Slic3r { namespace GUI {
 
@@ -49,20 +53,28 @@ static std::string safe_name(const std::string &name)
 }
 
 GeoVaseDialog::GeoVaseDialog(wxWindow *parent)
-    : wxDialog(parent, wxID_ANY, _L("Vase"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
+    : DPIDialog(parent, wxID_ANY, _L("Vase"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
 {
     auto *sizer = new wxBoxSizer(wxVERTICAL);
     m_browser   = WebView::CreateWebView(this, wxString::Format("file://%s/web/geo/index.html%s", from_u8(resources_dir()), wxGetApp().dark_mode() ? "?dark" : ""));
-    if (m_browser == nullptr) {
+    const auto fault = WebView::CreationFault(m_browser);
+    if (m_browser == nullptr || fault == WebViewWatcher::Fault::BackendUnavailable || fault == WebViewWatcher::Fault::ResourceMissing) {
         BOOST_LOG_TRIVIAL(error) << "GeoVaseDialog: could not create the web view";
+        if (m_browser != nullptr)
+            m_browser->Hide();
+        SetBackgroundColour(*wxWHITE);
+        sizer->AddStretchSpacer();
+        sizer->Add(new Label(this, Label::Body_14, _L("The vase menu could not be opened. Restart the program and try again.")), 0, wxALIGN_CENTER | wxALL, FromDIP(20));
+        sizer->AddStretchSpacer();
     } else {
         sizer->Add(m_browser, 1, wxEXPAND);
         Bind(wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, &GeoVaseDialog::on_message, this, m_browser->GetId());
         Bind(wxEVT_WEBVIEW_NAVIGATING, &GeoVaseDialog::on_navigating, this, m_browser->GetId());
     }
     SetSizer(sizer);
-    SetMinSize(wxSize(FromDIP(620), FromDIP(460)));
-    SetSize(wxSize(FromDIP(820), FromDIP(600)));
+    set_min_size();
+    const wxSize room = wxDisplay(parent).GetClientArea().GetSize();
+    SetSize(wxSize(std::min(FromDIP(840), room.x), std::min(FromDIP(620), room.y)));
     CentreOnParent();
     // Closing hides the window, so the vase is still there next time.
     Bind(wxEVT_CLOSE_WINDOW, [this](wxCloseEvent &evt) {
@@ -75,11 +87,30 @@ GeoVaseDialog::GeoVaseDialog(wxWindow *parent)
     wxGetApp().UpdateDlgDarkUI(this);
 }
 
+void GeoVaseDialog::Popup()
+{
+    if (IsIconized())
+        Iconize(false);
+    Show();
+    Raise();
+    // The page handles Enter and Esc, so it needs the keyboard.
+    if (m_browser != nullptr)
+        m_browser->SetFocus();
+}
+
+void GeoVaseDialog::set_min_size()
+{
+    const wxSize room = wxDisplay(this).GetClientArea().GetSize();
+    SetMinSize(wxSize(std::min(FromDIP(640), room.x), std::min(FromDIP(460), room.y)));
+}
+
+void GeoVaseDialog::on_dpi_changed(const wxRect &) { set_min_size(); }
+
 // The page is local and has no links out. Refuse anything else, since it can put files on the plate.
 void GeoVaseDialog::on_navigating(wxWebViewEvent &evt)
 {
     const wxString url = evt.GetURL().Lower();
-    if (!url.StartsWith("file:") && !url.StartsWith("about:blank"))
+    if (!(url.StartsWith("file:") && url.BeforeFirst('?').EndsWith("/web/geo/index.html")) && !url.StartsWith("about:blank"))
         evt.Veto();
 }
 
@@ -87,7 +118,12 @@ void GeoVaseDialog::on_message(wxWebViewEvent &evt)
 {
     try {
         const nlohmann::json msg = nlohmann::json::parse(std::string(evt.GetString().ToUTF8().data()));
-        if (msg.value("command", std::string()) != "geo_add")
+        const std::string command = msg.value("command", std::string());
+        if (command == "geo_close") {
+            CallAfter([this]() { Hide(); });
+            return;
+        }
+        if (command != "geo_add")
             return;
         // Leave the web view's callback before touching the plate: loading may open dialogs.
         const std::string name  = msg.value("name", std::string("Vase"));
@@ -96,6 +132,7 @@ void GeoVaseDialog::on_message(wxWebViewEvent &evt)
         CallAfter([this, name, stl, waves]() { add_shape(name, stl, waves); });
     } catch (const std::exception &e) {
         BOOST_LOG_TRIVIAL(error) << "GeoVaseDialog: bad message: " << e.what();
+        reply("The vase could not be sent.", false);
     }
 }
 
@@ -104,6 +141,11 @@ void GeoVaseDialog::add_shape(const std::string &name, const std::string &stl_ba
     namespace b64 = boost::beast::detail::base64;
     namespace fs  = boost::filesystem;
 
+    // The window stays open during slicing, while the icon in the toolbar is off.
+    if (wxGetApp().plater() != nullptr && !wxGetApp().plater()->can_add_model()) {
+        reply("The plate is being sliced. Try again when it is done.", false);
+        return;
+    }
     if (wxGetApp().plater() == nullptr || stl_base64.empty() || stl_base64.size() / 4 * 3 > GEO_MAX_STL) {
         reply("The vase could not be sent.", false);
         return;
@@ -130,8 +172,15 @@ void GeoVaseDialog::add_shape(const std::string &name, const std::string &stl_ba
         }
         if (wxGetApp().mainframe != nullptr)
             wxGetApp().mainframe->select_tab(size_t(MainFrame::tp3DEditor));
-        const size_t              added = GeoBridge::load_model(file, true, waves);
         boost::system::error_code ec;
+        // Spiral vase is a setting for the whole print, so ask before it changes the other models.
+        if (!wxGetApp().plater()->model().objects.empty() &&
+            MessageDialog(this, _L("A vase prints with one wall and no infill, and these settings also change the other models. Add the vase?"), _L("Vase"), wxYES_NO | wxICON_QUESTION).ShowModal() != wxID_YES) {
+            fs::remove_all(dir, ec);
+            reply("", true);
+            return;
+        }
+        const size_t added = GeoBridge::load_model(file, true, waves);
         fs::remove_all(dir, ec);
         if (added == 0) {
             reply("The vase did not reach the plate.", false);

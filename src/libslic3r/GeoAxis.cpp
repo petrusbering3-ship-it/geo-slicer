@@ -4,11 +4,11 @@
 #include <array>
 #include <cctype>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <unordered_map>
+#include <utility>
 
 namespace Slic3r {
 
@@ -116,8 +116,19 @@ bool AxisField::build_top(const indexed_triangle_set &its, double bend, double t
             continue;
         const int i0 = std::max(0, int(std::ceil(std::min({p[0], p[3], p[6]}) - 1e-6))), i1 = std::min(m_nx - 1, int(std::floor(std::max({p[0], p[3], p[6]}) + 1e-6)));
         const int j0 = std::max(0, int(std::ceil(std::min({p[1], p[4], p[7]}) - 1e-6))), j1 = std::min(m_ny - 1, int(std::floor(std::max({p[1], p[4], p[7]}) + 1e-6)));
-        for (int j = j0; j <= j1; ++j)
-            for (int i = i0; i <= i1; ++i) {
+        for (int j = j0; j <= j1; ++j) {
+            // Only the part of the row inside the triangle, since long thin triangles have huge boxes.
+            double lo = i1, hi = i0;
+            for (int k = 0; k < 3; ++k) {
+                const double *s = &p[k * 3], *t = &p[(k + 1) % 3 * 3], y0 = std::min(s[1], t[1]), y1 = std::max(s[1], t[1]);
+                if (y1 < j - 1e-6 || y0 > j + 1e-6)
+                    continue;
+                const bool   level = y1 - y0 < 1e-5;
+                const double at    = level ? s[0] : s[0] + (t[0] - s[0]) * clamp01((j - s[1]) / (t[1] - s[1]));
+                lo = std::min({lo, at, level ? t[0] : at});
+                hi = std::max({hi, at, level ? t[0] : at});
+            }
+            for (int i = std::max(i0, int(std::floor(lo - 0.01))); i <= std::min(i1, int(std::ceil(hi + 0.01))); ++i) {
                 const double b = ((i - p[0]) * (p[7] - p[1]) - (j - p[1]) * (p[6] - p[0])) / area;
                 const double c = ((p[3] - p[0]) * (j - p[1]) - (p[4] - p[1]) * (i - p[0])) / area;
                 if (b < -1e-6 || c < -1e-6 || b + c > 1. + 1e-6)
@@ -125,16 +136,31 @@ bool AxisField::build_top(const indexed_triangle_set &its, double bend, double t
                 float &t = top[size_t(j) * m_nx + i];
                 t = std::max(t, float(p[2] + b * (p[5] - p[2]) + c * (p[8] - p[2])));
             }
+        }
     }
     const float high = *std::max_element(top.begin(), top.end());
     if (high == none)
         return false;
-    // Offsets from the highest point. The upper envelope: a neighbour may only be lower by the allowed slope.
-    std::vector<float> q(top.size());
-    for (size_t i = 0; i < top.size(); ++i)
-        q[i] = top[i] == none ? float(-bend) : std::max(float(-bend), top[i] - high);
     // Diagonal steps are made a little cheaper, so the slope also holds between the directions of the grid.
     const float a = float(m_cell * tan_max / 1.0824), b = a * 1.41421356f;
+    // Offsets from the highest point. An edge lies between two points of the grid, so the surface goes on one point past it.
+    std::vector<float> q(top.size());
+    for (int j = 0; j < m_ny; ++j)
+        for (int i = 0; i < m_nx; ++i) {
+            const float own = top[size_t(j) * m_nx + i];
+            float       v   = own;
+            for (int dj = -1; dj <= 1; ++dj)
+                for (int di = -1; di <= 1; ++di) {
+                    const int i2 = i + 2 * di, j2 = j + 2 * dj;
+                    if ((di == 0 && dj == 0) || i2 < 0 || j2 < 0 || i2 >= m_nx || j2 >= m_ny)
+                        continue;
+                    const float t1 = top[size_t(j + dj) * m_nx + i + di], t2 = top[size_t(j2) * m_nx + i2], step = di && dj ? b : a;
+                    if (t1 != none && t2 != none && std::abs(t1 - t2) <= 1.1f * step && (own == none || own < t1 - 2.f * step))
+                        v = std::max(v, std::min(high, 2.f * t1 - t2));
+                }
+            q[size_t(j) * m_nx + i] = v == none ? float(-bend) : std::max(float(-bend), v - high);
+        }
+    // The upper envelope: a neighbour may only be lower by the allowed slope.
     auto at = [&](int i, int j) -> float & { return q[size_t(j) * m_nx + i]; };
     for (int round = 0; round < 2; ++round) {
         for (int j = 0; j < m_ny; ++j)
@@ -171,7 +197,7 @@ bool AxisField::build_top(const indexed_triangle_set &its, double bend, double t
 // Which faces become smooth, and which flat faces would turn into steps?
 void AxisField::score(const indexed_triangle_set &its)
 {
-    double all_top = 0., gained = 0., flat_area = 0., lost = 0.;
+    double all_top = 0., gained = 0., lost = 0.;
     for (const auto &face : its.indices) {
         std::array<std::array<double, 3>, 3> p;
         for (int k = 0; k < 3; ++k) {
@@ -183,7 +209,7 @@ void AxisField::score(const indexed_triangle_set &its)
         if (len < 1e-9 || std::abs(nz) < 0.6 * len || std::min({p[0][2], p[1][2], p[2][2]}) < 0.05)
             continue;
         const double gx = -nx / nz, gy = -ny / nz, slope = std::hypot(gx, gy);
-        const int    n = std::clamp(int(std::ceil(std::sqrt(len / 2. / 4.))), 1, 12);
+        const int    n = std::clamp(int(std::ceil(std::sqrt(len / 2. / 4.))), 1, 60);
         const double part = len / 2. / (n * (n + 1) / 2.);
         for (int i = 0; i < n; ++i)
             for (int j = 0; i + j < n; ++j) {
@@ -191,11 +217,10 @@ void AxisField::score(const indexed_triangle_set &its)
                 const double e = std::max(0.2, m_cell * 0.5), L = flat(x, y, z), w = weight(L), s = stretch(x, y, L);
                 const double qx = (offset(x + e, y) - offset(x - e, y)) / (2. * e), qy = (offset(x, y + e) - offset(x, y - e)) / (2. * e);
                 const double after = std::hypot(gx - w * qx, gy - w * qy) / s;
-                const bool   was_flat = slope < 0.004, is_flat = after < std::max(0.012, 0.12 * slope);
+                const bool   was_flat = slope < 0.004, is_flat = after < std::min(0.5 * slope, std::max(0.012, 0.12 * slope));
                 if (nz > 0.)
                     all_top += part;
                 if (was_flat) {
-                    flat_area += part;
                     if (after > 0.012)
                         lost += part;
                 } else if (is_flat && nz > 0.)
@@ -203,7 +228,7 @@ void AxisField::score(const indexed_triangle_set &its)
             }
     }
     m_gain = all_top > 0. ? gained / all_top : 0.;
-    m_loss = flat_area + all_top > 0. ? lost / std::max(all_top, flat_area) : 0.;
+    m_loss = all_top > 0. ? lost / all_top : 0.;
 }
 
 std::shared_ptr<const AxisField> AxisField::detect(const indexed_triangle_set &its, const AxisSettings &settings)
@@ -246,7 +271,8 @@ std::shared_ptr<const AxisField> AxisField::detect(const indexed_triangle_set &i
         out->m_from = z1 - shell - out->m_span;
         out->m_to   = z1;
         out->score(its);
-        if (out->m_gain < 0.02)
+        // Bending costs time and changes the whole top, so Auto wants more than a rounded edge.
+        if (out->m_gain < (settings.mode == AxisSettings::Auto ? 0.1 : 0.02))
             return flat("The top is too steep or too flat to gain anything, so flat layers are best here.");
         if (settings.mode == AxisSettings::Auto && out->m_loss > 0.5 * out->m_gain)
             return flat("Curved layers would put steps in other flat faces of this model, so flat layers are best here.");
@@ -280,7 +306,7 @@ indexed_triangle_set AxisField::flatten(const indexed_triangle_set &its) const
     indexed_triangle_set out = its;
     if (!active())
         return out;
-    const double limit = m_shape == AxisShape::FollowTop ? std::max(1.2, m_cell * 1.5) : 2.5, limit2 = limit * limit;
+    const double limit = m_shape == AxisShape::FollowTop ? std::max(1.2, m_cell * 1.5) : 2., limit2 = limit * limit;
     for (int round = 0; round < 16; ++round) {
         std::unordered_map<uint64_t, int> mid;
         // An edge is split or not by its own length and height only, so both of its triangles agree.
@@ -358,31 +384,129 @@ static bool starts(const char *b, const char *e, const char *word)
     return size_t(e - b) >= n && std::memcmp(b, word, n) == 0;
 }
 
-void AxisGCode::segment(double x, double y, double L, double e, bool has_e, std::string &out)
+// The same, but G9 is not the start of G90.
+static bool code(const char *b, const char *e, const char *word)
 {
-    const double z = m_field->z(x - m_sx, y - m_sy, L), dx = x - m_x, dy = y - m_y, dz = z - m_real, run = std::hypot(dx, dy);
-    char         text[160];
-    int          n = std::snprintf(text, sizeof(text), "G1 X%.3f Y%.3f Z%.3f", x, y, z);
-    if (has_e) {
-        if (m_relative_e) {
-            n += std::snprintf(text + n, sizeof(text) - size_t(n), " E%.5f", e);
-        } else {
-            m_e_out += e;
-            n += std::snprintf(text + n, sizeof(text) - size_t(n), " E%.5f", m_e_out);
-        }
+    const char *next = b + std::strlen(word);
+    return starts(b, e, word) && (next == e || !(std::isdigit(static_cast<unsigned char>(*next)) || *next == '.'));
+}
+
+// Plain decimals only. The C functions follow the language of the computer, and read "1E5" as one number.
+static bool read_number(const char *&p, const char *end, double &value)
+{
+    const char *c = p;
+    const bool  minus = c < end && *c == '-';
+    if (c < end && (*c == '-' || *c == '+'))
+        ++c;
+    double v = 0., unit = 1.;
+    bool   any = false, point = false;
+    for (; c < end; ++c) {
+        if (*c >= '0' && *c <= '9') {
+            any = true;
+            v   = v * 10. + (*c - '0');
+            if (point)
+                unit *= 10.;
+        } else if (*c == '.' && !point)
+            point = true;
+        else
+            break;
     }
-    // The screws of the Z axis are slow. Slow the whole move down, so they can keep up.
-    double f = m_f;
-    if (f > 0. && std::abs(dz) > 1e-6)
+    if (!any)
+        return false;
+    value = (minus ? -v : v) / unit;
+    p     = c;
+    return true;
+}
+
+static void write_number(std::string &out, double value, int digits)
+{
+    long long unit = 1;
+    for (int i = 0; i < digits; ++i)
+        unit *= 10;
+    const long long all = std::llround(value * double(unit)), size = std::abs(all);
+    if (all < 0)
+        out += '-';
+    out += std::to_string(size / unit);
+    if (digits > 0) {
+        const std::string part = std::to_string(size % unit);
+        out += '.';
+        out.append(size_t(digits) - part.size(), '0');
+        out += part;
+    }
+}
+
+static void write_axis(std::string &out, char axis, double value, int digits)
+{
+    out += ' ';
+    out += axis;
+    write_number(out, value, digits);
+}
+
+// The screws of the Z axis are slow. Slow the whole move down, so they can keep up.
+void AxisGCode::speed(double f, double run, double dz, std::string &out)
+{
+    if (f <= 0.)
+        return;
+    if (std::abs(dz) > 1e-6)
         f = std::min(f, std::max(60., m_max_z_speed * 60. * std::sqrt(run * run + dz * dz) / std::abs(dz)));
-    if (f > 0. && std::abs(f - m_sent_f) > 0.5) {
-        std::snprintf(text + n, sizeof(text) - size_t(n), " F%.0f", f);
+    // The slicer's own speed is kept exactly. Below it, 5 % of room spares a new speed on every short move.
+    const bool full = f >= m_f - 0.5;
+    if (f < m_sent_f - 0.5 || f > (full ? m_sent_f + 0.5 : 1.1 * m_sent_f)) {
+        f = std::max(1., std::floor((full ? f : 0.95 * f) + 1e-6));
+        write_axis(out, 'F', f, 0);
         m_sent_f = f;
     }
-    out += text;
-    if (has_e && e > 0. && run > 0.05)
-        m_steepest = std::max(m_steepest, degrees(std::abs(dz) / run));
+}
+
+// k: how much thicker the layer is here.
+void AxisGCode::segment(double x, double y, double L, double e, bool has_e, double k, std::string &out)
+{
+    const double z = m_field->z(x - m_sx, y - m_sy, L), dz = z - m_real, run = std::hypot(x - m_x, y - m_y);
+    out += "G1";
+    write_axis(out, 'X', x, 3);
+    write_axis(out, 'Y', y, 3);
+    write_axis(out, 'Z', z, 3);
+    if (has_e) {
+        // What the rounding leaves over goes into the next piece.
+        const double want = e * k + m_e_rest, sent = std::round(want * 1e5) / 1e5;
+        m_e_rest = want - sent;
+        m_e_out += sent;
+        write_axis(out, 'E', m_relative_e ? sent : m_e_out, 5);
+    }
+    // A thicker layer takes more plastic, so move slower: the hotend melts no more than the slicer planned.
+    speed(m_f / std::max(1., k), run, dz, out);
+    if (has_e && e > 0.) {
+        m_printed = std::max(m_printed, L);
+        if (run > 0.05)
+            m_steepest = std::max(m_steepest, degrees(std::abs(dz) / run));
+    }
     m_x = x; m_y = y; m_L = L; m_real = z;
+}
+
+// Straight up or down, without touching X and Y.
+void AxisGCode::lift(double z, std::string &out)
+{
+    if (std::abs(z - m_real) < 5e-4)
+        return;
+    out += "G1";
+    write_axis(out, 'Z', z, 3);
+    speed(m_f > 0. ? m_f : m_max_z_speed * 60., 0., z - m_real, out);
+    out += '\n';
+    m_real = z;
+}
+
+// The way from an unknown place: up above all that is printed, straight over, and the caller goes down.
+void AxisGCode::go_back(double x, double y, double L, std::string &out)
+{
+    lift(std::max({m_real, m_field->clear(m_printed), m_field->clear(L), m_field->z(x - m_sx, y - m_sy, L)}), out);
+    out += "G1";
+    write_axis(out, 'X', x, 3);
+    write_axis(out, 'Y', y, 3);
+    speed(m_f, 1., 0., out);
+    out += '\n';
+    m_x = x; m_y = y; m_L = L;
+    m_known_xy = true;
+    m_lost     = false;
 }
 
 void AxisGCode::line(const char *b, const char *end, std::string &out)
@@ -394,16 +518,35 @@ void AxisGCode::line(const char *b, const char *end, std::string &out)
     if (b < end && *b == ';') {
         if (starts(b, end, "; SKIPPABLE_START")) ++m_raw;
         else if (starts(b, end, "; SKIPPABLE_END")) m_raw = std::max(0, m_raw - 1);
-        else if (starts(b, end, "; LAYER_HEIGHT:")) m_height = std::clamp(std::strtod(std::string(b + 15, end).c_str(), nullptr), 0.02, 2.);
+        else if (starts(b, end, "; LAYER_HEIGHT:")) {
+            const char *p = b + 15;
+            double      height;
+            while (p < end && *p == ' ')
+                ++p;
+            if (read_number(p, end, height))
+                m_height = std::clamp(height, 0.02, 2.);
+        }
         return raw();
     }
     // The printer's own codes for a new filament stay as they are.
     if (starts(b, end, "M620 S")) ++m_raw;
+    if (m_raw > 0 && b < end && *b != '\r' && !m_lost && m_known_xy && m_known_z) {
+        // These codes may move the head anywhere at its present height, so it has to be above everything first.
+        const double f = m_f;
+        lift(std::max({m_real, m_field->clear(m_printed), m_field->clear(m_L)}), out);
+        if (f > 0. && m_sent_f != f) {
+            out += "G1";
+            write_axis(out, 'F', f, 0);
+            out += '\n';
+            m_sent_f = f;
+        }
+        m_lost = true;
+    }
     if (starts(b, end, "M621 S")) { m_raw = std::max(0, m_raw - 1); return raw(); }
-    if (starts(b, end, "G90")) { m_relative_xyz = false; return raw(); }
-    if (starts(b, end, "G91")) { m_relative_xyz = true; return raw(); }
-    if (starts(b, end, "M83")) { m_relative_e = true; return raw(); }
-    if (starts(b, end, "M82")) { m_relative_e = false; return raw(); }
+    if (code(b, end, "G90")) { m_relative_xyz = false; return raw(); }
+    if (code(b, end, "G91")) { m_relative_xyz = true; return raw(); }
+    if (code(b, end, "M83")) { m_relative_e = true; return raw(); }
+    if (code(b, end, "M82")) { m_relative_e = false; return raw(); }
 
     const bool g92 = starts(b, end, "G92 ");
     int        g   = -1;
@@ -416,15 +559,9 @@ void AxisGCode::line(const char *b, const char *end, std::string &out)
     bool   has[26] = {};
     const char *comment = std::find(b, end, ';');
     for (const char *p = b + 2; p < comment;) {
-        if (*p >= 'A' && *p <= 'Z') {
-            char       *stop = nullptr;
-            const int   k    = *p - 'A';
-            const std::string number(p + 1, std::min(comment, p + 40));
-            v[k]   = std::strtod(number.c_str(), &stop);
-            has[k] = stop != number.c_str();
-            p += 1 + (stop - number.c_str());
-        } else
-            ++p;
+        const char letter = *p++;
+        if (letter >= 'A' && letter <= 'Z')
+            has[letter - 'A'] = read_number(p, comment, v[letter - 'A']);
     }
     enum { E = 'E' - 'A', F = 'F' - 'A', I = 'I' - 'A', J = 'J' - 'A', P = 'P' - 'A', X = 'X' - 'A', Y = 'Y' - 'A', Z = 'Z' - 'A' };
     if (g92) {
@@ -439,27 +576,53 @@ void AxisGCode::line(const char *b, const char *end, std::string &out)
         m_e = m_relative_e ? m_e + v[E] : v[E];
     }
     const double x = has[X] ? (m_relative_xyz ? m_x + v[X] : v[X]) : m_x, y = has[Y] ? (m_relative_xyz ? m_y + v[Y] : v[Y]) : m_y, L = has[Z] ? (m_relative_xyz ? m_L + v[Z] : v[Z]) : m_L;
-    const bool   moves = has[X] || has[Y] || has[Z];
+    const bool   arc   = g >= 2 && (has[I] || has[J]);
+    const bool   moves = has[X] || has[Y] || has[Z] || arc;
+    const bool   known = (m_known_xy || (has[X] && has[Y])) && (m_known_z || has[Z]);
+    // Without a full target nobody can tell where a lost head goes, so only its height counts.
+    const bool   astray = m_lost && !(has[X] && has[Y]) && de <= 0.;
 
-    if (m_raw > 0 || m_relative_xyz || !moves || !((m_known_xy || (has[X] && has[Y])) && (m_known_z || has[Z]))) {
+    if (astray && m_raw == 0 && !m_relative_xyz && !arc && has[Z] && !has[X] && !has[Y] && !has[E]) {
+        std::string text;
+        lift(std::max(m_field->clear(L), m_field->clear(m_printed)), text);
+        out.append(text, 0, text.empty() ? 0 : text.size() - 1); // the caller ends the line
+        if (comment < end) {
+            if (!text.empty())
+                out += ' ';
+            out.append(comment, end);
+        }
+        m_L = L;
+        return;
+    }
+    if (m_raw > 0 || m_relative_xyz || !moves || !known || astray) {
         // Lift the printer's own moves over anything that stands above the flat height.
-        const double rise = m_field->rise();
-        if (moves && has[Z] && !m_relative_xyz && rise > 0. && m_raw > 0) {
-            const char *z = std::find(b, comment, 'Z'), *after = z + 1;
-            while (after < comment && (std::isdigit(static_cast<unsigned char>(*after)) || *after == '.' || *after == '-'))
-                ++after;
-            char text[32];
-            std::snprintf(text, sizeof(text), "Z%.3f", v[Z] + rise);
-            out.append(raw_begin, z);
-            out += text;
-            out.append(after, end);
-        } else
-            raw();
+        const bool high = has[Z] && !m_relative_xyz && (m_raw > 0 || m_lost);
+        double     real = m_real;
+        if (has[Z])
+            real = m_relative_xyz ? m_real + v[Z] : m_raw > 0 ? m_field->clear(L) : m_lost ? std::max(m_field->clear(L), m_field->clear(m_printed)) : L;
+        const std::string before = std::exchange(out, std::string());
+        raw();
+        auto put = [&](char axis, double value, int digits) {
+            const size_t at = out.find(axis);
+            size_t       to = at + 1;
+            while (to < out.size() && (std::isdigit(static_cast<unsigned char>(out[to])) || std::strchr(".-+", out[to])))
+                ++to;
+            std::string text;
+            write_number(text, value, digits);
+            out.replace(at + 1, to - at - 1, text);
+        };
+        if (high && real != L)
+            put('Z', real, 3);
+        if (has[E]) {
+            m_e_out += de;
+            if (!m_relative_e)
+                put('E', m_e_out, 5);
+        }
+        out.insert(0, before);
         if (has[F]) m_sent_f = v[F];
-        if (has[E] && !m_relative_e) m_e_out = v[E];
         m_known_xy = m_known_xy || (has[X] && has[Y]);
         m_known_z  = m_known_z || has[Z];
-        m_x = x; m_y = y; m_L = L; m_real = L + (m_raw > 0 ? rise : 0.);
+        m_x = x; m_y = y; m_L = L; m_real = real;
         return;
     }
     if (!m_known_xy || !m_known_z) { // the first real position
@@ -467,11 +630,17 @@ void AxisGCode::line(const char *b, const char *end, std::string &out)
         if (has[X] || has[Y]) { m_x = x; m_y = y; }
         m_L = L; m_real = m_field->z(m_x - m_sx, m_y - m_sy, m_L);
     }
+    if (m_lost) {
+        if (de > 0.) { // the line starts where the slicer left the head
+            go_back(m_x, m_y, m_L, out);
+            lift(m_field->z(m_x - m_sx, m_y - m_sy, m_L), out);
+        } else
+            go_back(x, y, L, out);
+    }
 
-    const std::string tail(comment, end);
     // Turn arcs into short lines.
     double total = std::hypot(x - m_x, y - m_y), radius = 0., from = 0., sweep = 0., cx = 0., cy = 0.;
-    if (g >= 2) {
+    if (arc) {
         cx = m_x + v[I]; cy = m_y + v[J];
         radius = std::hypot(m_x - cx, m_y - cy);
         from   = std::atan2(m_y - cy, m_x - cx);
@@ -479,25 +648,46 @@ void AxisGCode::line(const char *b, const char *end, std::string &out)
         if (g == 2) { while (sweep >= -1e-9) sweep -= 2. * GEO_PI; } else { while (sweep <= 1e-9) sweep += 2. * GEO_PI; }
         if (total > 1e-4 && std::abs(std::abs(sweep) - 2. * GEO_PI) < 1e-6)
             sweep = 0.;
+        if (has[P] && v[P] > 1.) // more than one turn
+            sweep += (g == 2 ? -2. : 2.) * GEO_PI * (std::min(v[P], 100.) - 1.);
         total = std::abs(sweep) * radius;
     }
-    const bool   curved = m_field->z(x - m_sx, y - m_sy, L) != L || m_field->z(m_x - m_sx, m_y - m_sy, m_L) != m_L || total > 4.;
-    int          n      = curved ? std::max(1, int(std::ceil(total / 1.0))) : 1;
-    if (g >= 2)
+    // The layer on top of a bent one can be flat itself, but its thickness still changes along the way.
+    const bool curved = m_field->bends(L) || m_field->bends(m_L) || (de > 0. && m_field->bends(L - m_height));
+    int        n      = curved ? std::max(1, int(std::ceil(total / 1.0))) : 1;
+    if (arc)
         n = std::max(n, int(std::ceil(std::abs(sweep) / (2. * std::acos(1. - std::min(0.5, 0.01 / std::max(radius, 0.05)))))));
     n = std::min(n, 5000);
     const double x0 = m_x, y0 = m_y, L0 = m_L;
+    auto point = [&](double t, double &px, double &py, double &pL) {
+        px = t >= 1. ? x : arc ? cx + radius * std::cos(from + sweep * t) : x0 + (x - x0) * t;
+        py = t >= 1. ? y : arc ? cy + radius * std::sin(from + sweep * t) : y0 + (y - y0) * t;
+        pL = t >= 1. ? L : L0 + (L - L0) * t;
+    };
+    double t0 = 0.;
     for (int i = 1; i <= n; ++i) {
-        const double t = double(i) / n, px = i == n ? x : g >= 2 ? cx + radius * std::cos(from + sweep * t) : x0 + (x - x0) * t, py = i == n ? y : g >= 2 ? cy + radius * std::sin(from + sweep * t) : y0 + (y - y0) * t, pL = L0 + (L - L0) * t;
-        // Thicker or thinner layers need more or less plastic. Retractions keep their length.
-        const double k = has[E] && de > 0. && total > 1e-4 ? m_field->stretch((px + m_x) / 2. - m_sx, (py + m_y) / 2. - m_sy, pL - m_height / 2.) : 1.;
-        segment(px, py, pL, de / n * k, has[E], out);
-        if (i < n)
-            out += '\n';
+        const double t1 = double(i) / n;
+        while (t0 < t1) {
+            double t = t1, px, py, pL, mx, my, mL;
+            point(t, px, py, pL);
+            point((t0 + t) / 2., mx, my, mL);
+            // A sharp crest between two points would be cut off, so go there in smaller steps.
+            for (int half = 0; curved && total > 1e-4 && half < 3 && std::abs(m_field->z(mx - m_sx, my - m_sy, mL) - (m_real + m_field->z(px - m_sx, py - m_sy, pL)) / 2.) > 0.02; ++half) {
+                t = (t0 + t) / 2.;
+                point(t, px, py, pL);
+                point((t0 + t) / 2., mx, my, mL);
+            }
+            // Thicker or thinner layers need more or less plastic. Retractions keep their length.
+            const double k = has[E] && de > 0. && total > 1e-4 ? m_field->stretch(mx - m_sx, my - m_sy, mL - m_height / 2.) : 1.;
+            if (t0 > 0.)
+                out += '\n';
+            segment(px, py, pL, de * (t - t0), has[E], k, out);
+            t0 = t;
+        }
     }
-    if (!tail.empty()) {
+    if (comment < end) {
         out += ' ';
-        out += tail;
+        out.append(comment, end);
     }
 }
 

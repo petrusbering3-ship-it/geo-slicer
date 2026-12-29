@@ -1,36 +1,41 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Vase</title>
 <style>
-:root{color-scheme:light;--bg:#fff;--soft:#f1f1f1;--line:#dbdbdb;--ink:#262e30;--dim:#6b6b6b;--acc:#00ae42;--btn:#008a35;--stage:#e6e7e8;--bad:#c62828}
-:root.dark{color-scheme:dark;--bg:#2d2d31;--soft:#3e3e45;--line:#4c4c55;--ink:#efeff0;--dim:#b3b3b5;--stage:#45454b;--bad:#ff9d8a}
+:root{color-scheme:light;--bg:#fff;--soft:#f8f8f8;--line:#dbdbdb;--ink:#262e30;--dim:#6b6b6b;--acc:#00ae42;--hov:#3dcb73;--press:#1b8844;--stage:#eee;--bad:#c62828}
+:root.dark{color-scheme:dark;--bg:#2d2d31;--soft:#36363c;--line:#4a4a51;--ink:#efeff0;--dim:#b3b3b5;--acc:#21a452;--hov:#37b865;--press:#1c8a46;--stage:#4c4c55;--bad:#ff9d8a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;height:100vh;display:grid;grid-template-columns:320px 1fr;background:var(--bg);color:var(--ink);font:13px/1.4 "HarmonyOS Sans SC","Segoe UI",sans-serif;user-select:none}
+body{margin:0;height:100vh;display:grid;grid-template-columns:340px 1fr;background:var(--bg);color:var(--ink);font:13px/1.4 "HarmonyOS Sans SC","Segoe UI",sans-serif;user-select:none}
 #panel{display:grid;grid-template-rows:1fr auto;overflow:hidden;border-right:1px solid var(--line)}
 #set{padding:14px 16px;display:grid;gap:8px;align-content:start;overflow:auto}
 h2{font-size:13px;font-weight:600;margin:4px 0 0}
-button{font:inherit;color:inherit;background:var(--soft);border:1px solid transparent;border-radius:6px;min-height:32px;padding:0 12px;cursor:pointer}
+button{font:inherit;color:inherit;background:var(--soft);border:1px solid transparent;border-radius:4px;padding:0 12px;cursor:pointer}
 button:hover{border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.shapes button{padding:6px 0 4px;display:grid;justify-items:center;gap:2px;font-size:11px}
+.shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.shapes button{padding:6px 0 4px;white-space:nowrap;display:grid;justify-items:center;gap:2px;font-size:11px}
 .shapes svg{width:28px;height:32px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
 .shapes [aria-pressed=true]{border-color:var(--acc)}.shapes [aria-pressed=true] svg{stroke:var(--acc)}
 .r{display:grid;grid-template-columns:1fr 78px;gap:2px 10px;align-items:center}
-.r input[type=range]{grid-column:1/-1;width:100%;margin:0;accent-color:var(--acc)}
+.r input[type=range]{grid-column:1/-1;width:100%;height:16px;margin:0;border-radius:4px;-webkit-appearance:none;appearance:none;background:linear-gradient(var(--acc) 0 0) 0 50%/var(--p) 4px no-repeat,linear-gradient(var(--line) 0 0) 0 50%/100% 4px no-repeat;cursor:pointer}
+.r input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc)}
 input[type=number]{height:26px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);padding:0 6px;font:inherit;width:100%}
 #foot{padding:12px 16px;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:8px}
-#add{background:var(--btn);color:#fff;font-weight:600}
+#foot button{min-height:28px;border-radius:14px}
+#dice{background:none;border-color:var(--ink)}#dice:hover{background:var(--soft)}
+#add{background:var(--acc);color:#fff}#add:hover:enabled{background:var(--hov);border-color:transparent}#add:active:enabled{background:var(--press)}
 #msg{grid-column:1/-1;margin:0;color:var(--dim)}#msg:empty{display:none}#msg.bad{color:var(--bad)}
 #stage{position:relative;background:var(--stage)}canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
-#size{position:absolute;left:16px;top:12px;font-weight:600}
+#info{position:absolute;left:16px;top:12px;right:16px;pointer-events:none}#info p{margin:0;color:var(--dim)}#size{font-weight:600}
 </style></head><body>
 <section id="panel"><div id="set"></div>
-<div id="foot"><button id="dice">Surprise me</button><button id="add">Add to plate</button><p id="msg" role="status"></p></div></section>
-<section id="stage"><canvas id="c" role="img" aria-label="The vase in 3D. Drag to turn it, scroll to zoom."></canvas><div id="size"></div></section>
+<div id="foot"><button id="dice" title="Make a random vase">Random</button><button id="add">Add to plate</button><p id="msg" role="status"></p></div></section>
+<section id="stage"><canvas id="c" role="img" aria-label="The vase in 3D. Drag to turn it, scroll to zoom."></canvas><div id="info"><div id="size"></div><p id="note">Prints hollow (spiral vase)</p></div></section>
 <script>
 "use strict";
 {
-if (location.search.includes("dark")) document.documentElement.classList.add("dark");
+// Geo Slicer puts the theme in the user agent and reloads the page when it changes.
+const ua = navigator.userAgent;
+if (ua.includes("(dark)") || (!ua.includes("(light)") && location.search.includes("dark"))) document.documentElement.classList.add("dark");
 const $ = i => document.getElementById(i), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Radius along the height, 0 at the foot and 1 at the rim.
 const SHAPES = {
@@ -47,6 +52,7 @@ const LAYERS = { curve: ["Curved layers (mm)", 0, 1.7, .1] };
 const ALL = { ...SIZE, ...PATTERN, ...LAYERS };
 let v = { shape: "vase", height: 100, width: 70, waves: 9, depth: 3, twist: .2, curve: 0 };
 try { const s = JSON.parse(localStorage.getItem("geoVase") || "null"); if (s) { if (SHAPES[s.shape]) v.shape = s.shape; for (const k in ALL) if (Number.isFinite(s[k])) v[k] = clamp(s[k], ALL[k][1], ALL[k][2]); } } catch {}
+const post = m => window.wx?.postMessage(JSON.stringify(m));
 const save = () => { try { localStorage.setItem("geoVase", JSON.stringify(v)); } catch {} };
 const say = (t, bad) => { $("msg").textContent = t; $("msg").className = bad ? "bad" : ""; };
 
@@ -56,7 +62,7 @@ function radius(a, z) {
 }
 // The curved layers are waves across the vase, and the nozzle may follow a slope of 10 degrees.
 // GeoAxis.cpp uses the same numbers, so the lines on the picture are close to the real layers.
-let half = 35;
+let half = 35, lid = 0;
 const waveK = () => Math.max(1, Math.round(half / 22)) * PI / half;
 const maxCurve = () => Math.max(.2, Math.floor(Math.min(Math.tan(PI / 18) / waveK(), v.height * .1, LAYERS.curve[2]) * 10) / 10);
 
@@ -68,8 +74,11 @@ function mesh() {
   for (let i = 0; i < N; i++) {
     const j = (i + 1) % N;
     for (let k = 0; k < M; k++) { put(P[k][i], P[k][j], P[k + 1][j]); put(P[k][i], P[k + 1][j], P[k + 1][i]); }
-    put([0, 0, 0], P[0][j], P[0][i]); put([0, 0, v.height], P[M][i], P[M][j]);
+    put([0, 0, 0], P[0][j], P[0][i]);
   }
+  // The lid comes last. The picture leaves it out, because the print is open.
+  for (let i = 0; i < N; i++) put([0, 0, v.height], P[M][i], P[M][(i + 1) % N]);
+  lid = N;
   return T;
 }
 function stl(T) {
@@ -94,7 +103,11 @@ function show(skip) {
   for (let i = 0; i < T.length; i += 3) for (let k = 0; k < 2; k++) { lo[k] = Math.min(lo[k], T[i + k]); hi[k] = Math.max(hi[k], T[i + k]); }
   half = (hi[0] - lo[0]) / 2; limit = maxCurve(); v.curve = Math.min(v.curve, limit);
   for (const x of document.querySelectorAll("[data-k=curve]")) x.max = limit;
-  for (const x of document.querySelectorAll("[data-k]")) if (x !== skip) x.value = v[x.dataset.k];
+  for (const x of document.querySelectorAll("[data-k]")) {
+    if (x !== skip) x.value = v[x.dataset.k];
+    // The green part ends under the middle of the 14 px knob.
+    const at = (v[x.dataset.k] - x.min) / (x.max - x.min); x.style.setProperty("--p", `calc(7px + (100% - 14px) * ${at.toFixed(4)})`);
+  }
   for (const b of document.querySelectorAll("[data-shape]")) b.setAttribute("aria-pressed", b.dataset.shape === v.shape);
   $("size").textContent = `${Math.round(hi[0] - lo[0])} × ${Math.round(hi[1] - lo[1])} × ${Math.round(v.height)} mm`;
   const big = hi[0] - lo[0] > 315 || hi[1] - lo[1] > 305;
@@ -102,7 +115,7 @@ function show(skip) {
   save(); upload();
 }
 $("set").onclick = e => { const b = e.target.closest("[data-shape]"); if (b) { v.shape = b.dataset.shape; show(); } };
-$("set").oninput = e => { const k = e.target.dataset.k, x = parseFloat(e.target.value); if (!k || !Number.isFinite(x)) return; v[k] = clamp(x, ALL[k][1], k === "curve" ? limit : ALL[k][2]); show(e.target); };
+$("set").oninput = e => { const k = e.target.dataset.k, x = parseFloat(e.target.value); if (!k || !Number.isFinite(x)) return; v[k] = clamp(x, ALL[k][1], k === "curve" ? limit : ALL[k][2]); if (k === "curve" && x < .2) v[k] = 0; show(e.target); };
 $("set").onchange = () => show();
 $("dice").onclick = () => {
   const r = (a, b, s) => +(Math.round((a + Math.random() * (b - a)) / s) * s).toFixed(2), w = r(50, 110, 5), n = r(3, 16, 1), S = Object.keys(SHAPES);
@@ -111,8 +124,16 @@ $("dice").onclick = () => {
 $("add").onclick = () => {
   if (!window.wx?.postMessage) return say("Open this window from Geo Slicer.", true);
   $("add").disabled = true; say("Adding to the plate…");
-  window.wx.postMessage(JSON.stringify({ command: "geo_add", name: SHAPES[v.shape][0], waves: v.curve, stl: b64(stl(T)) }));
+  post({ command: "geo_add", name: SHAPES[v.shape][0], waves: v.curve, stl: b64(stl(T)) });
 };
+// Enter adds the vase and Esc closes the window, as in the other windows of the program.
+document.onkeydown = e => {
+  if (e.key === "Escape") post({ command: "geo_close" });
+  else if (e.key === "Enter" && !e.repeat && e.target.tagName !== "BUTTON") $("add").click();
+};
+// This is a window of the program and not a web page: no page zoom, browser menu or dropped files.
+addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+for (const t of ["contextmenu", "dragover", "drop"]) addEventListener(t, e => e.preventDefault());
 window.geoReply = m => { $("add").disabled = false; say(m.text || "", !m.ok); };
 
 // ---------- 3D ----------
@@ -126,6 +147,7 @@ if (gl) {
         float l=.42+.42*max(0.,dot(q,normalize(vec3(-.5,-.7,.6))))+.3*max(0.,dot(q,normalize(vec3(.75,.1,.5))));
         float z=v.z-W*smoothstep(.8,.45*H,v.z)*(1.-smoothstep(.55*H,H-.8,v.z))*cos(v.x*K);
         float s=abs(fract(z/G)-.5), f=fwidth(z/G);
+        if(!gl_FrontFacing) l*=.72;
         l*=1.-.25*(1.-smoothstep(.06,.06+f,s))*step(abs(q.z),.95);
         o=vec4(vec3(.93,.95,.94)*l,1.); }`]]) {
     const x = gl.createShader(t); gl.shaderSource(x, "#version 300 es\nprecision highp float;\n" + s); gl.compileShader(x);
@@ -146,12 +168,14 @@ function draw() {
   due = 0; const r = devicePixelRatio || 1; c.width = Math.max(1, Math.round(c.clientWidth * r)); c.height = Math.max(1, Math.round(c.clientHeight * r));
   gl.viewport(0, 0, c.width, c.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(pr);
   gl.uniformMatrix4fv(u.M, false, matrix()); gl.uniform1f(u.W, v.curve); gl.uniform1f(u.G, Math.max(2, v.height / 36)); gl.uniform1f(u.K, waveK()); gl.uniform1f(u.H, v.height);
-  gl.drawArrays(gl.TRIANGLES, 0, T.length / 3);
+  gl.drawArrays(gl.TRIANGLES, 0, T.length / 3 - lid * 3);
 }
 const paint = () => { if (gl && !due) due = requestAnimationFrame(draw); };
 c.onpointerdown = e => c.setPointerCapture(e.pointerId);
 c.onpointermove = e => { if (!e.buttons) return; turn -= e.movementX * .008; tilt = clamp(tilt + e.movementY * .006, -.5, 1.5); paint(); };
 c.addEventListener("wheel", e => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .001), .3, 3); paint(); }, { passive: false });
-show(); new ResizeObserver(paint).observe(c);
+if (!gl) $("note").textContent = "The 3D picture needs WebGL 2. You can still add the vase.";
+c.addEventListener("webglcontextlost", e => e.preventDefault()); c.addEventListener("webglcontextrestored", () => location.reload());
+show(); new ResizeObserver(paint).observe(c); addEventListener("resize", paint);
 }
 </script></body></html>

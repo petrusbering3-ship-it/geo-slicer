@@ -1809,6 +1809,12 @@ bool PartPlate::check_tpu_printable_status(const DynamicPrintConfig & config, co
 
 bool PartPlate::check_multi_filament_without_prime_tower(const DynamicPrintConfig &config)
 {
+    // Geo Slicer: with one nozzle, color changes are flushed into the infill, so do not ask for a tower.
+    const auto *nozzles = config.option<ConfigOptionIntsNullable>("extruder_max_nozzle_count");
+    const auto *flush   = config.option<ConfigOptionBool>("flush_into_infill");
+    if (nozzles != nullptr && flush != nullptr && flush->value && nozzles->values.size() == 1 && nozzles->values.front() < 2)
+        return true;
+
     int  filament_used_count = get_used_filaments().size();
     if (filament_used_count == 0) { filament_used_count = get_extruders(true).size(); }
     auto prime_tower_enabled = config.option<ConfigOptionBool>("enable_prime_tower");

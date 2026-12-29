@@ -8727,8 +8727,12 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
             wipe_volume = flush_matrix[old_filament_id * number_of_extruders + new_filament_id];
             wipe_volume *= m_config.flush_multiplier.get_at(new_extruder_id);  // if is multi_extruder only use the fist extruder matrix
         }
-        if (const auto left = m_flush_left.find({int(std::lround(print_z * 1000.)), new_filament_id}); left != m_flush_left.end())
-            wipe_volume = std::min(wipe_volume, left->second);
+        // Heights that differ by less than a micron share a layer, so look at the neighbours too.
+        for (const int z : {0, -1, 1})
+            if (const auto left = m_flush_left.find({int(std::lround(print_z * 1000.)) + z, new_filament_id}); left != m_flush_left.end()) {
+                wipe_volume = std::min(wipe_volume, left->second);
+                break;
+            }
         wipe_volume = std::max(0.f, wipe_volume-grab_purge_volume);
 
         float old_filament_area = float((M_PI / 4.f) * pow(m_config.filament_diameter.get_at(old_filament_id), 2));

@@ -6994,19 +6994,26 @@ void PrintObject::project_and_append_custom_facets(
     const double shrink_scale = seam ? 1. : this->support_shrinkage_scale();
     for (const ModelVolume* mv : this->model_object()->volumes)
         if (mv->is_model_part()) {
-            const indexed_triangle_set custom_facets = seam
+            indexed_triangle_set custom_facets = seam
                     ? mv->seam_facets.get_facets_strict(*mv, type)
                     : mv->supported_facets.get_facets_strict(*mv, type);//just for support
             if (! custom_facets.indices.empty()) {
+                Transform3d trafo = this->trafo_centered() * mv->get_matrix();
+                if (m_axis_field && m_axis_field->active()) {
+                    // Curved layers: the painted faces must be flattened like the model.
+                    its_transform(custom_facets, trafo, true);
+                    custom_facets = m_axis_field->flatten(custom_facets);
+                    trafo         = Transform3d::Identity();
+                }
                 if (seam)
                     project_triangles_to_slabs(this->layers(), custom_facets,
-                        (this->trafo_centered() * mv->get_matrix()).cast<float>(),
+                        trafo.cast<float>(),
                         seam, out);
                 else {
                     std::vector<Polygons> projected;
                     const size_t          vp_begin = vertical_points ? vertical_points->size() : 0;
                     // Support blockers or enforcers. Project downward facing painted areas upwards to their respective slicing plane.
-                    slice_mesh_slabs(custom_facets, zs_from_layers(this->layers()), this->trafo_centered() * mv->get_matrix(), nullptr, &projected, vertical_points, [](){});
+                    slice_mesh_slabs(custom_facets, zs_from_layers(this->layers()), trafo, nullptr, &projected, vertical_points, [](){});
                     if (shrink_scale != 1.) {
                         for (Polygons &polys : projected)
                             for (Polygon &poly : polys)

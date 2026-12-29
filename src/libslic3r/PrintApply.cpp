@@ -1429,6 +1429,13 @@ Print::ApplyStatus Print::apply(const Model &model, DynamicPrintConfig new_full_
         BOOST_LOG_TRIVIAL(info) << "has_scarf_joint_seam:" << has_scarf_joint_seam;
     }
 
+    // Geo Slicer: Z changes inside a curved layer, so the preview must find the layers by their tags.
+    if (std::any_of(model.objects.begin(), model.objects.end(), [&new_full_config](ModelObject *object) {
+            const auto *mode = object->get_config_value<ConfigOptionEnum<AxisMode>>(new_full_config, "axis_mode");
+            return mode != nullptr && mode->value != AxisMode::Off;
+        }))
+        new_full_config.set("has_scarf_joint_seam", true);
+
     //apply extruder related values
     std::vector<int> print_variant_index;
     std::vector<std::vector<NozzleVolumeType>> nozzle_volume_types;

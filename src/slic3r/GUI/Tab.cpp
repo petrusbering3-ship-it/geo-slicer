@@ -2208,7 +2208,7 @@ void Tab::on_value_change(const std::string& opt_key, const boost::any& value)
             if (timelapse_enabled) {
                 MessageDialog
                     dlg(wxGetApp().plater(),
-                        _L("Prime tower is required for smooth timeplase. There may be flaws on the model without prime tower. Are you sure you want to disable prime tower?"),
+                        _L("Prime tower is required for smooth timelapse. There may be flaws on the model without prime tower. Are you sure you want to disable prime tower?"),
                         _L("Warning"), wxICON_WARNING | wxYES | wxNO);
                 if (dlg.ShowModal() == wxID_NO) {
                     DynamicPrintConfig new_conf = *m_config;
@@ -2315,7 +2315,18 @@ void Tab::on_value_change(const std::string& opt_key, const boost::any& value)
         }
 
         bool wipe_tower_enabled = m_config->option<ConfigOptionBool>("enable_prime_tower")->value;
-        if (!wipe_tower_enabled && boost::any_cast<int>(value) == (int)TimelapseType::tlSmooth) {
+        const bool smooth = boost::any_cast<int>(value) == (int) TimelapseType::tlSmooth;
+        if (smooth && m_config->opt_enum<AxisMode>("axis_mode") != AxisMode::Off) {
+            // Geo Slicer: curved layers cannot have a prime tower, so do not offer one.
+            MessageDialog dlg(wxGetApp().plater(),
+                              _L("Smooth timelapse needs a prime tower, and curved layers do not work with one. Timelapse has been set to Instant."),
+                              _L("Warning"), wxICON_WARNING | wxOK);
+            dlg.ShowModal();
+            DynamicPrintConfig new_conf = *m_config;
+            new_conf.set_key_value("timelapse_type", new ConfigOptionEnum<TimelapseType>(TimelapseType::tlTraditional));
+            m_config_manipulation.apply(m_config, &new_conf);
+            wxGetApp().plater()->update();
+        } else if (!wipe_tower_enabled && smooth) {
             MessageDialog dlg(wxGetApp().plater(), _L("Prime tower is required for smooth timelapse. There may be flaws on the model without prime tower. Do you want to enable prime tower?"),
                               _L("Warning"), wxICON_WARNING | wxYES | wxNO);
             if (dlg.ShowModal() == wxID_YES) {
@@ -3416,14 +3427,15 @@ void TabPrint::build()
         optgroup->append_single_option_line("axis_bend");
         optgroup->append_single_option_line("axis_max_angle");
         optgroup->append_single_option_line("axis_direction");
-        {
+        // Object pages drop every line they do not know, and that code cannot handle a line without an option.
+        if (m_type == Preset::TYPE_PRINT) {
             Line line = { "", "" };
             line.full_width = 1;
             line.widget = [this](wxWindow *parent) {
                 auto *button = new Button(parent, _L("Check the model"));
                 button->SetFont(Label::Body_13);
                 button->SetMinSize(wxSize(-1, FromDIP(28)));
-                button->SetCornerRadius(FromDIP(4));
+                button->SetCornerRadius(FromDIP(12));
                 button->SetToolTip(_L("Looks at the model on the plate and tells how much curved layers would help."));
                 button->Bind(wxEVT_BUTTON, [this](wxCommandEvent &) { geo_detect_axis(this); });
                 auto *sizer = new wxBoxSizer(wxHORIZONTAL);

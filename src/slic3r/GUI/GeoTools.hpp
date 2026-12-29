@@ -3,8 +3,9 @@
 
 #include <string>
 
-#include <wx/dialog.h>
 #include <wx/webview.h>
+
+#include "GUI_Utils.hpp"
 
 namespace Slic3r { namespace GUI {
 
@@ -12,12 +13,19 @@ class Tab;
 
 // The menu behind the vase icon in the toolbar. The page in resources/web/geo makes the shape,
 // and this window puts it on the plate.
-class GeoVaseDialog : public wxDialog
+class GeoVaseDialog : public DPIDialog
 {
 public:
     explicit GeoVaseDialog(wxWindow *parent);
 
+    // Shows the window, or brings it to the front.
+    void Popup();
+
+protected:
+    void on_dpi_changed(const wxRect &suggested_rect) override;
+
 private:
+    void set_min_size();
     void on_message(wxWebViewEvent &evt);
     void on_navigating(wxWebViewEvent &evt);
     void add_shape(const std::string &name, const std::string &stl_base64, double waves);

@@ -1069,7 +1069,7 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
         toggle_line(el, have_rib_wall);
     toggle_field("prime_tower_width", !have_rib_wall);
     for (auto el : {"flush_into_support", "flush_into_objects"})
-        toggle_field(el, have_prime_tower);
+        toggle_field(el, have_prime_tower || config->opt_bool("flush_into_infill")); // Geo Slicer: they also work together with the infill
 
     const AxisMode axis_mode = config->opt_enum<AxisMode>("axis_mode");
     for (auto el : {"axis_bend", "axis_max_angle"})

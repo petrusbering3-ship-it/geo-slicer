@@ -7649,10 +7649,11 @@ void PrintConfigDef::init_fff_params()
 
     def = this->add("axis_mode", coEnum);
     def->label = L("Layer shape");
-    def->category = L("Others");
+    def->category = L("Axis");
     def->tooltip = L("Print with X, Y and Z moving together instead of in flat layers.\n"
         "Auto detect checks the model and curves the layers only where the top gets smoother and the nozzle stays clear.\n"
-        "Waves, dome and tilt bend the layers inside the model, while the bottom and the top stay flat.");
+        "Waves, dome and tilt bend the layers inside the model, while the bottom and the top stay flat.\n"
+        "Works with one object on the plate, without a prime tower, raft or painted colors.");
     def->enum_keys_map = &ConfigOptionEnum<AxisMode>::get_enum_values();
     def->enum_values = { "off", "auto", "top", "waves", "dome", "tilt" };
     def->enum_labels = { L("Flat layers"), L("Auto detect"), L("Follow the top"), L("Waves"), L("Dome"), L("Tilt") };
@@ -7661,7 +7662,7 @@ void PrintConfigDef::init_fff_params()
 
     def = this->add("axis_bend", coFloat);
     def->label = L("Max bend");
-    def->category = L("Others");
+    def->category = L("Axis");
     def->tooltip = L("How far a layer may leave its flat height. Waves, dome and tilt never use more than 1.75 mm. "
         "The model decides too: low models get less.");
     def->sidetext = "mm";
@@ -7672,7 +7673,7 @@ void PrintConfigDef::init_fff_params()
 
     def = this->add("axis_max_angle", coFloat);
     def->label = L("Max angle");
-    def->category = L("Others");
+    def->category = L("Axis");
     def->tooltip = L("The steepest a layer may get. A larger angle follows more of the top, but the flat tip of the nozzle can leave marks.");
     def->sidetext = "\u00b0";
     def->min = 1;
@@ -7682,7 +7683,7 @@ void PrintConfigDef::init_fff_params()
 
     def = this->add("axis_direction", coFloat);
     def->label = L("Direction");
-    def->category = L("Others");
+    def->category = L("Axis");
     def->tooltip = L("The direction of waves and tilt, seen from above. 0 is along X, 90 is along Y.");
     def->sidetext = "\u00b0";
     def->min = 0;
@@ -7696,7 +7697,8 @@ void PrintConfigDef::init_fff_params()
     def->tooltip = L("Purging after filament change will be done inside objects' infills. "
         "This may lower the amount of waste and decrease the print time. "
         "If the walls are printed with transparent filament, the mixed color infill will be seen outside. "
-        "It also works without a prime tower. Then what does not fit in the infill is flushed out as waste.");
+        "It also works without a prime tower. Then what does not fit in the infill is flushed out as waste. "
+        "It needs sparse infill: with 0% infill everything becomes waste.");
     def->set_default_value(new ConfigOptionBool(false));
 
     def = this->add("flush_into_support", coBool);
@@ -7704,7 +7706,7 @@ void PrintConfigDef::init_fff_params()
     def->label = L("Flush into objects' support");
     def->tooltip = L("Purging after filament change will be done inside objects' support. "
         "This may lower the amount of waste and decrease the print time. "
-        "It will not take effect, unless the prime tower is enabled.");
+        "Without a prime tower it only works when Flush into objects' infill is also on.");
     def->set_default_value(new ConfigOptionBool(true));
 
     def = this->add("flush_into_objects", coBool);
@@ -7712,7 +7714,7 @@ void PrintConfigDef::init_fff_params()
     def->label = L("Flush into this object");
     def->tooltip = L("This object will be used to purge the nozzle after a filament change to save filament and decrease the print time. "
         "Colours of the objects will be mixed as a result. "
-        "It will not take effect, unless the prime tower is enabled.");
+        "Without a prime tower it only works when Flush into objects' infill is also on.");
     def->set_default_value(new ConfigOptionBool(false));
 
     //BBS

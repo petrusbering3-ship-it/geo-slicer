@@ -113,7 +113,7 @@ static json change_object(const json &req)
 {
     Plater      *plater = wxGetApp().plater();
     const size_t idx    = object_index(req);
-    plater->take_snapshot(std::string("Geo: change object"));
+    plater->take_snapshot(std::string("Change object"));
     ModelObject *obj = plater->model().objects[idx];
 
     const double scale = req.value("skala", 100.0);
@@ -287,7 +287,7 @@ json GeoBridge::handle(const json &req)
     if (what == "aendr")
         return change_object(req);
     if (what == "fjern") {
-        plater->take_snapshot(std::string("Geo: remove object"));
+        plater->take_snapshot(std::string("Remove object"));
         plater->delete_object_from_model(object_index(req));
         return status();
     }

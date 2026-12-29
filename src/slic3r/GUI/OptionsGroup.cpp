@@ -168,7 +168,7 @@ void OptionsGroup::remove_option_if(std::function<bool(std::string const &)> con
         l.undo_to_sys = true;
     }
     for (int i = m_lines.size() - 1; i >= 0; --i) {
-        if (m_lines[i].get_options().empty())
+        if (m_lines[i].get_options().empty() && i < int(m_options_mode.size()))
             m_options_mode.erase(m_options_mode.begin() + i);
     }
     m_lines.erase(std::remove_if(m_lines.begin(), m_lines.end(), [](auto &l) { return l.get_options().empty(); }), m_lines.end());
