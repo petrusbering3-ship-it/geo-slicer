@@ -88,14 +88,14 @@ jobs:
           Frisk dome; Ind dome; Klik 285 552; Start-Sleep 3; Saet @{axis_mode='auto'}; Start-Sleep 3; [Geo.Mus]::SetCursorPos(200, 680) | Out-Null; 1..4 | ForEach-Object { [Geo.Mus]::mouse_event(0x800, 0, 0, [uint32]4294967176, [IntPtr]::Zero); Start-Sleep -Milliseconds 400 }; Start-Sleep 2; Skud 2; Klik 344 472; Start-Sleep 3; [Geo.Mus]::SetCursorPos(200, 680) | Out-Null; 1..12 | ForEach-Object { [Geo.Mus]::mouse_event(0x800, 0, 0, [uint32]4294967176, [IntPtr]::Zero); Start-Sleep -Milliseconds 400 }; Start-Sleep 2; Skud 3; Regn dome
           Klik 655 50; Start-Sleep 25; Skud 4; Klik 150 85; Start-Sleep 20; Skud 5; Klik 245 85; Start-Sleep 20; Skud 6
           $hent = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $hent | Out-Null; Copy-Item C:/geotest/box.stl $hent; (Get-Item "$hent/box.stl").LastWriteTime = Get-Date; Start-Sleep 8; Skud 7; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 8; Skud 8; Vis hentet (Bro @{goer='status'})
-          Vis fjern (Bro @{goer='fjern'; nr=2}); Regn dome2
+          Vis fjern (Bro @{goer='fjern'; nr=2}); Regn dome2; Start-Sleep 5; Regn dome3
           Klik 912 50; Start-Sleep 2; Klik 910 84; Start-Sleep 3; Klik 975 50; Start-Sleep 5; Skud 9; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
-          Klik 912 50; Start-Sleep 2; Klik 910 114; Start-Sleep 3; Klik 975 50; Start-Sleep 5; Skud 10; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
-          gh release download --repo bambulab/BambuStudio --pattern "*win*.exe" --dir rigtig; $i = Get-ChildItem rigtig -Filter *.exe | Select-Object -First 1; "DATA hentet $($i.Name) $($i.Length) $((Get-AuthenticodeSignature $i.FullName).SignerCertificate.Subject)"
+          Klik 886 50; Start-Sleep 2; Klik 940 114; Start-Sleep 3; Klik 962 50; Start-Sleep 5; Skud 10; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
+          gh release view --repo bambulab/BambuStudio --json tagName,assets --jq '.tagName,.assets[].name' 2>&1 | ForEach-Object { "DATA udgave $_" }; gh release download --repo bambulab/BambuStudio --pattern "*.exe" --dir rigtig 2>&1 | ForEach-Object { "DATA gh $_" }; $i = Get-ChildItem rigtig -Filter *.exe | Select-Object -First 1; "DATA hentet $($i.Name) $($i.Length) $((Get-AuthenticodeSignature $i.FullName).SignerCertificate.Subject)"
           $q = Start-Process $i.FullName -ArgumentList "/S" -PassThru; $q.WaitForExit(400000) | Out-Null; "DATA installeret $($q.HasExited) $($q.ExitCode)"
           $b = Get-ChildItem "C:/Program Files/Bambu Studio" -Filter bambu-studio.exe -ErrorAction SilentlyContinue; "DATA fundet $($b.FullName) $($b.VersionInfo.FileVersion)"
           if ($b) { Copy-Item "$env:MAPPE/opengl32.dll", "$env:MAPPE/libgallium_wgl.dll" $b.DirectoryName -Force; $d = "$env:APPDATA/BambuStudio"; New-Item -ItemType Directory -Force "$d/system" | Out-Null; Copy-Item "$($b.DirectoryName)/resources/profiles/BBL*" "$d/system" -Recurse -Force; Copy-Item geo-start.conf "$d/BambuStudio.conf"; Skud 11
-          Klik 912 50; Start-Sleep 2; Klik 910 84; Start-Sleep 3; Klik 975 50; Start-Sleep 60; Skud 12; Get-ChildItem "$env:APPDATA/GeoSlicer/finished" | ForEach-Object { "DATA faerdig $($_.Name) $($_.Length)" }
+          Klik 886 50; Start-Sleep 2; Klik 940 84; Start-Sleep 3; Klik 962 50; Start-Sleep 60; Skud 12; Get-ChildItem "$env:APPDATA/GeoSlicer/finished" | ForEach-Object { "DATA faerdig $($_.Name) $($_.Length)" }
           Get-CimInstance Win32_Process -Filter "Name='bambu-studio.exe'" | ForEach-Object { "DATA start $($_.CommandLine)" }; Start-Sleep 20; Skud 13 }
           Slut
           New-Item film/stop -Force | Out-Null; Start-Sleep 3; "DATA film $((Get-ChildItem film -Filter *.jpg).Count)"
