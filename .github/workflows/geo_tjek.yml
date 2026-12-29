@@ -1,0 +1,53 @@
+# Starts a finished Geo Slicer build on a clean Windows machine and talks to it through the connector's folder.
+name: Tjek Geo Slicer
+on:
+  push:
+    branches: [geo-tjek]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tjek:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: geo
+      - uses: actions/download-artifact@v5
+        with:
+          run-id: 52401728475
+          github-token: ${{ github.token }}
+          path: hent
+      - name: Indhold
+        shell: pwsh
+        run: |
+          $z = (Get-ChildItem hent -Recurse -Filter *.zip | Select-Object -First 1).FullName
+          & "C:/Program Files/7-Zip/7z.exe" x $z -oprogram | Select-Object -Last 4
+          $e = (Get-ChildItem program -Recurse -Filter geo-slicer.exe | Select-Object -First 1)
+          "EXE $($e.FullName) $($e.Length)"
+          Get-ChildItem $e.DirectoryName -File | ForEach-Object { "FIL $($_.Name) $($_.Length)" }
+          Get-ChildItem "$($e.DirectoryName)/resources/web/geo" -File | ForEach-Object { "GEO $($_.Name) $($_.Length)" }
+          "A2L $((Get-ChildItem "$($e.DirectoryName)/resources/profiles" -Recurse -Filter '*A2L*').Count)"
+          Add-Content $env:GITHUB_ENV "MAPPE=$($e.DirectoryName)"
+      - name: Start og styr
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Skud($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size); $s = New-Object IO.MemoryStream; $m.Save($s, [Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String($s.ToArray()); "BILLEDE $n START"; for ($i = 0; $i -lt $t.Length; $i += 4000) { "B64:" + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }; "BILLEDE $n SLUT" }
+          $bro = "$env:APPDATA/GeoSlicer/geo-bro"
+          function Bro($h, $sek = 40) { $n = [guid]::NewGuid().ToString() + ".json"; [IO.File]::WriteAllText("$bro/ind/$n.tmp", ($h | ConvertTo-Json -Depth 6 -Compress)); Move-Item "$bro/ind/$n.tmp" "$bro/ind/$n"; for ($i = 0; $i -lt $sek * 2; $i++) { if (Test-Path "$bro/ud/$n") { return [IO.File]::ReadAllText("$bro/ud/$n") }; Start-Sleep -Milliseconds 500 }; "INTET SVAR" }
+          $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$bro/ind"); $i++) { Start-Sleep 2 }
+          Start-Sleep 20
+          "LEVER $(-not $p.HasExited) KODE $($p.ExitCode) BRO $(Test-Path "$bro/ind")"
+          Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
+          Skud 1
+          if (Test-Path "$bro/ind") {
+            "SVAR status: $(Bro @{goer='status'})"
+            "SVAR find: $(Bro @{goer='find'; type='print'; soeg='wall_loops'})"
+            "SVAR laast: $(Bro @{goer='indstil'; type='print'; vaerdier=@{post_process='x'}})"
+            "SVAR indstil: $(Bro @{goer='indstil'; type='print'; vaerdier=@{wall_loops=4}})"
+          }
+          Skud 2
+          Get-ChildItem "$env:APPDATA/GeoSlicer/log" -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { "LOG $($_.Name) $($_.Length)" }
