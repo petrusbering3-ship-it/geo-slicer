@@ -4,6 +4,11 @@
 #include <cstring>
 #include <vector>
 
+#ifdef _WIN32
+#include <Windows.h>
+#endif
+
+#include <boost/algorithm/string.hpp>
 #include <boost/beast/core/detail/base64.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/log/trivial.hpp>
@@ -20,6 +25,9 @@
 #include "libslic3r/TriangleMesh.hpp"
 #include "libslic3r/Utils.hpp"
 
+#include "libslic3r_version.h"
+#include "slic3r/Utils/Http.hpp"
+
 #include "GeoBridge.hpp"
 #include "GUI.hpp"
 #include "GUI_App.hpp"
@@ -29,6 +37,7 @@
 #include "PartPlate.hpp"
 #include "Plater.hpp"
 #include "Tab.hpp"
+#include "Widgets/Button.hpp"
 #include "Widgets/Label.hpp"
 #include "Widgets/WebView.hpp"
 #include "Widgets/WebViewWatcher.hpp"
@@ -200,6 +209,128 @@ void GeoVaseDialog::reply(const std::string &text, bool ok)
         return;
     const nlohmann::json msg = {{"text", text}, {"ok", ok}};
     WebView::RunScript(m_browser, from_u8("window.geoReply && window.geoReply(" + msg.dump() + ")"));
+}
+
+static const char *const MAKERWORLD_URL = "https://makerworld.com/en";
+
+GeoMakerWorld::GeoMakerWorld(wxWindow *parent) : wxPanel(parent, wxID_ANY)
+{
+    SetBackgroundColour(*wxWHITE);
+    SetSizer(new wxBoxSizer(wxVERTICAL));
+}
+
+// The website is first loaded when the tab is opened.
+bool GeoMakerWorld::Show(bool show)
+{
+    const bool changed = wxPanel::Show(show);
+    if (show && m_browser == nullptr)
+        CallAfter([this]() { open(); });
+    return changed;
+}
+
+void GeoMakerWorld::open()
+{
+    if (m_browser != nullptr)
+        return;
+    auto *bar = new wxBoxSizer(wxHORIZONTAL);
+    auto  add = [this, bar](const wxString &label, std::function<void()> action) {
+        auto *button = new Button(this, label);
+        button->SetMinSize(wxSize(-1, FromDIP(26)));
+        button->SetCornerRadius(FromDIP(13));
+        button->Bind(wxEVT_BUTTON, [action](wxCommandEvent &) { action(); });
+        bar->Add(button, 0, wxLEFT, FromDIP(8));
+    };
+    add(_L("Back"), [this]() { if (m_browser->CanGoBack()) m_browser->GoBack(); });
+    add(_L("Reload"), [this]() { m_browser->Reload(); });
+    add(_L("Home page"), [this]() { m_browser->LoadURL(MAKERWORLD_URL); });
+    add(_L("Open in browser"), [this]() { wxLaunchDefaultBrowser(m_browser->GetCurrentURL().StartsWith("https://") ? m_browser->GetCurrentURL() : wxString(MAKERWORLD_URL)); });
+    GetSizer()->Add(bar, 0, wxTOP | wxBOTTOM, FromDIP(6));
+
+    m_browser = WebView::CreateWebView(this, "about:blank", "GeoMakerWorld");
+    // Say who we are: a normal browser page in Geo Slicer, not Bambu Studio.
+    m_browser->SetUserAgent(wxString::Format("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/107.0.0.0 Safari/537.36 Edg/107.0.1418.52 GeoSlicer/%s (%s)",
+                                             SLIC3R_VERSION, wxGetApp().dark_mode() ? "dark" : "light"));
+    GetSizer()->Add(m_browser, 1, wxEXPAND);
+    Bind(wxEVT_WEBVIEW_NAVIGATING, &GeoMakerWorld::on_navigating, this, m_browser->GetId());
+    Bind(wxEVT_WEBVIEW_NEWWINDOW, &GeoMakerWorld::on_new_window, this, m_browser->GetId());
+    m_browser->LoadURL(MAKERWORLD_URL);
+    wxGetApp().UpdateDarkUIWin(this);
+    Layout();
+}
+
+void GeoMakerWorld::on_navigating(wxWebViewEvent &evt)
+{
+    const std::string url   = into_u8(evt.GetURL());
+    const std::string lower = boost::to_lower_copy(url);
+    if (boost::starts_with(lower, "bambustudio:") || boost::starts_with(lower, "bambustudioopen:")) {
+        evt.Veto();
+        CallAfter([url]() { wxGetApp().open_model_link(url); });
+    } else if (!boost::starts_with(lower, "https:") && !boost::starts_with(lower, "about:") && !boost::starts_with(lower, "blob:") && !boost::starts_with(lower, "data:"))
+        evt.Veto();
+}
+
+void GeoMakerWorld::on_new_window(wxWebViewEvent &evt)
+{
+    const std::string url = into_u8(evt.GetURL());
+    if (boost::istarts_with(url, "bambustudio"))
+        CallAfter([url]() { wxGetApp().open_model_link(url); });
+    else if (boost::istarts_with(url, "https://"))
+        m_browser->LoadURL(evt.GetURL());
+}
+
+// Is a program registered for bambu-connect:// links?
+static bool bambu_connect_installed()
+{
+#ifdef _WIN32
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, L"bambu-connect\\shell\\open\\command", 0, KEY_READ, &key) != ERROR_SUCCESS)
+        return false;
+    RegCloseKey(key);
+#endif
+    return true;
+}
+
+void geo_send_to_bambu_connect()
+{
+    namespace fs = boost::filesystem;
+    static const char *const PAGE = "https://wiki.bambulab.com/en/software/bambu-connect";
+
+    Plater    *plater = wxGetApp().plater();
+    MainFrame *frame  = wxGetApp().mainframe;
+    if (plater == nullptr)
+        return;
+    const auto show = [frame](const wxString &text, long style) { return MessageDialog(static_cast<wxWindow *>(frame), text, _L("Bambu Connect"), style).ShowModal(); };
+    if (!bambu_connect_installed()) {
+        if (show(_L("Bambu Connect is not installed. It is a free program from Bambu Lab that sends prints from other slicers to your printer. Open its page?"), wxYES_NO | wxICON_INFORMATION) == wxID_YES)
+            wxLaunchDefaultBrowser(PAGE);
+        return;
+    }
+    PartPlate *plate = plater->get_partplate_list().get_curr_plate();
+    if (plater->is_background_process_slicing() || plate == nullptr || !plate->is_slice_result_ready_for_export()) {
+        show(_L("Slice the plate first."), wxOK | wxICON_INFORMATION);
+        return;
+    }
+    try {
+        // Bambu Connect reads the file after this returns, so files from earlier prints are removed first, and this one stays.
+        const fs::path            dir = fs::path(from_u8(data_dir()).ToStdWstring()) / "bambu-connect";
+        boost::system::error_code ec;
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir);
+        std::string name = "Geo Slicer print";
+        if (const ModelObjectPtrs objects = plate->get_objects_on_this_plate(); !objects.empty())
+            name = safe_name(fs::path(from_u8(objects.front()->name).ToStdWstring()).stem().string());
+        const fs::path file = dir / fs::path(from_u8(name + ".gcode.3mf").ToStdWstring());
+        if (plater->export_3mf(file, SaveStrategy::Silence | SaveStrategy::SplitModel | SaveStrategy::WithGcode | SaveStrategy::SkipModel,
+                               plater->get_partplate_list().get_curr_plate_index()) < 0) {
+            show(_L("The print could not be saved."), wxOK | wxICON_ERROR);
+            return;
+        }
+        const std::string path = into_u8(wxString(file.wstring()));
+        wxLaunchDefaultBrowser(from_u8("bambu-connect://import-file?path=" + Http::url_encode(path) + "&name=" + Http::url_encode(name) + "&version=1.0.0"));
+    } catch (const std::exception &e) {
+        BOOST_LOG_TRIVIAL(error) << "Bambu Connect: " << e.what();
+        show(_L("The print could not be sent to Bambu Connect."), wxOK | wxICON_ERROR);
+    }
 }
 
 void geo_detect_axis(Tab *tab)

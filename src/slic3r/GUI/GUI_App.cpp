@@ -1192,6 +1192,26 @@ std::string extract_model_download_url_from_mac(const std::string &protocol_url)
 }
 } // namespace
 
+bool GUI_App::open_model_link(const std::string &link)
+{
+    std::string url;
+    if (boost::istarts_with(link, "bambustudio://open"))
+        url = extract_model_download_url_from_open(link);
+    else if (boost::istarts_with(link, "bambustudioopen://"))
+        url = extract_model_download_url_from_mac(link);
+    else
+        return false;
+    if (!url.empty() && !is_trusted_model_download_url(url)) {
+        MessageDialog dialog(mainframe, _L("This file is not from a trusted site, do you want to open it anyway?"), "", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING);
+        if (dialog.ShowModal() != wxID_YES)
+            return true;
+    }
+    url = sanitize_download_url(url);
+    if (boost::starts_with(url, "https://") || boost::starts_with(url, "http://"))
+        request_model_download(from_u8(url));
+    return true;
+}
+
 namespace {
 constexpr int kHomeShellPaintTimeoutMs = 2000;
 constexpr int kHomeShellPresentDelayMs = 120;

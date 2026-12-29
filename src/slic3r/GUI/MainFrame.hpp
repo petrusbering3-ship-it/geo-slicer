@@ -285,7 +285,8 @@ public:
         eExportAllSlicedFile = 8,
         ePrintMultiMachine   = 9,
         eSendMultiApp        = 10,
-        eSendMultiAppAll     = 11
+        eSendMultiAppAll     = 11,
+        eBambuConnect        = 12
     };
 
     void update_layout();

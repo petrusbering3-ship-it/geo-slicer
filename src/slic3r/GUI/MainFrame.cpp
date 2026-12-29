@@ -1726,6 +1726,10 @@ void MainFrame::init_tabpanel()
         m_tabpanel->AddPage(m_web_device, _L("Filament Manager"), std::string("tab_filament_active"), std::string("tab_filament_active"), false);
     }
 
+    // Geo Slicer: last, so that no hard-coded tab index moves.
+    if (wxGetApp().is_editor())
+        m_tabpanel->AddPage(new GeoMakerWorld(m_tabpanel), "MakerWorld", std::string("tab_makerworld_active"), std::string("tab_makerworld_active"), false);
+
     if (wxGetApp().is_editor() && m_geo_bridge == nullptr)
         m_geo_bridge = new GeoBridge();
 
@@ -2413,6 +2417,8 @@ wxBoxSizer* MainFrame::create_side_tools()
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_SEND_GCODE));
             else if (m_print_select == eUploadGcode)
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_UPLOAD_GCODE));
+            else if (m_print_select == eBambuConnect)
+                CallAfter([]() { geo_send_to_bambu_connect(); });
             else if (m_print_select == eExportSlicedFile)
                 wxPostEvent(m_plater, SimpleEvent(EVT_GLTOOLBAR_EXPORT_SLICED_FILE));
             else if (m_print_select == eExportAllSlicedFile)
@@ -2589,6 +2595,19 @@ wxBoxSizer* MainFrame::create_side_tools()
                     p->Dismiss();
                     });
 
+                // Geo Slicer: Bambu Lab's way for prints from other slicers.
+                SideButton* bambu_connect_btn = new SideButton(p, _L("Print with Bambu Connect"), "");
+                bambu_connect_btn->SetCornerRadius(0);
+                bambu_connect_btn->Bind(wxEVT_BUTTON, [this, p](wxCommandEvent&) {
+                    m_print_btn->SetLabel(_L("Bambu Connect"));
+                    m_print_select = eBambuConnect;
+                    m_print_enable = get_enable_print_status();
+                    m_print_btn->Enable(m_print_enable);
+                    this->Layout();
+                    p->Dismiss();
+                    });
+
+                p->append_button(bambu_connect_btn);
                 p->append_button(print_plate_btn);
                 p->append_button(print_all_btn);
                 p->append_button(send_to_printer_btn);
@@ -2765,7 +2784,7 @@ bool MainFrame::get_enable_print_status()
             enable = false;
         enable = enable && !is_all_plates;
     }
-    else if (m_print_select == eExportSlicedFile)
+    else if (m_print_select == eExportSlicedFile || m_print_select == eBambuConnect)
     {
         if (!current_plate->is_slice_result_ready_for_export())
         {

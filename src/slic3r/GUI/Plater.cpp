@@ -107,6 +107,7 @@
 
 #include "GUI.hpp"
 #include "GUI_App.hpp"
+#include "GeoTools.hpp"
 #include "GuiColor.hpp"
 #include "GUI_ObjectList.hpp"
 #include "GUI_Utils.hpp"
@@ -20532,6 +20533,12 @@ void Plater::priv::on_action_print_plate(SimpleEvent&)
     }
 
     if (!wxGetApp().check_send_print_version_policy()) return;
+
+    // Geo Slicer: without Bambu Lab's network plugin, Bambu Connect is the way to the printer.
+    if (wxGetApp().getAgent() == nullptr && !q->only_gcode_mode()) {
+        geo_send_to_bambu_connect();
+        return;
+    }
 
     if (q->only_gcode_mode()) {
         if (confirm_send_only_gcode())
