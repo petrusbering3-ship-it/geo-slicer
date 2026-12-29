@@ -30,6 +30,29 @@ jobs:
           Get-ChildItem "$($e.DirectoryName)/resources/web/geo" -File | ForEach-Object { "GEO $($_.Name) $($_.Length)" }
           "A2L $((Get-ChildItem "$($e.DirectoryName)/resources/profiles" -Recurse -Filter '*A2L*').Count)"
           Add-Content $env:GITHUB_ENV "MAPPE=$($e.DirectoryName)"
+      - name: Mesa
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo pal1000/mesa-dist-win --pattern "mesa3d-*-release-msvc.7z" --dir mesa
+          $f = (Get-ChildItem mesa -Filter *.7z | Select-Object -First 1).FullName; "MESA $f"
+          & "C:/Program Files/7-Zip/7z.exe" x $f -omesa/ud | Select-Object -Last 2
+          Copy-Item mesa/ud/x64/opengl32.dll, mesa/ud/x64/libgallium_wgl.dll $env:MAPPE -Force
+          Get-ChildItem mesa/ud/x64 -Filter *.dll | ForEach-Object { "DLL $($_.Name)" }
+      - name: Profil og ting
+        shell: pwsh
+        run: |
+          $d = "$env:APPDATA/GeoSlicer"; New-Item -ItemType Directory -Force "$d/system" | Out-Null
+          Copy-Item "$env:MAPPE/resources/profiles/BBL*" "$d/system" -Recurse -Force
+          $k = [ordered]@{ header = "Geo Slicer"; app = [ordered]@{ language = "en"; region = "Others"; sync_system_preset = $false; show_hints = $false; show_splash_screen = $false; firstguide = @{}; filament_presets = @("Bambu PLA Basic @BBL A2L 0.4 nozzle") }; presets = [ordered]@{ printer = "Bambu Lab A2L 0.4 nozzle"; process = "0.20mm Standard @BBL A2L"; print = "0.20mm Standard @BBL A2L"; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle") }; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle"); models = @(@{ vendor = "BBL"; model = "Bambu Lab A2L"; nozzle_diameter = '"0.4"' }) }
+          $k.app.Remove("firstguide")
+          [IO.File]::WriteAllText("$d/BambuStudio.conf", ($k | ConvertTo-Json -Depth 6) + "`n# MD5 checksum x`n")
+          New-Item -ItemType Directory -Force C:/geotest | Out-Null
+          $p = @(@(0,0,0),@(20,0,0),@(20,20,0),@(0,20,0),@(0,0,20),@(20,0,20),@(20,20,20),@(0,20,20))
+          $t = "0 2 1 0 3 2 4 5 6 4 6 7 0 1 5 0 5 4 1 2 6 1 6 5 2 3 7 2 7 6 3 0 4 3 4 7".Split(" ")
+          $s = "solid terning`n"; for ($i = 0; $i -lt 36; $i += 3) { $s += "facet normal 0 0 0`nouter loop`n"; 0..2 | ForEach-Object { $s += "vertex $($p[[int]$t[$i + $_]] -join ' ')`n" }; $s += "endloop`nendfacet`n" }
+          [IO.File]::WriteAllText("C:/geotest/terning.stl", $s + "endsolid terning`n")
       - name: Start og styr
         shell: pwsh
         run: |
@@ -37,17 +60,26 @@ jobs:
           function Skud($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size); $s = New-Object IO.MemoryStream; $m.Save($s, [Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String($s.ToArray()); "BILLEDE $n START"; for ($i = 0; $i -lt $t.Length; $i += 4000) { "B64:" + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }; "BILLEDE $n SLUT" }
           $bro = "$env:APPDATA/GeoSlicer/geo-bro"
           function Bro($h, $sek = 40) { $n = [guid]::NewGuid().ToString() + ".json"; [IO.File]::WriteAllText("$bro/ind/$n.tmp", ($h | ConvertTo-Json -Depth 6 -Compress)); Move-Item "$bro/ind/$n.tmp" "$bro/ind/$n"; for ($i = 0; $i -lt $sek * 2; $i++) { if (Test-Path "$bro/ud/$n") { return [IO.File]::ReadAllText("$bro/ud/$n") }; Start-Sleep -Milliseconds 500 }; "INTET SVAR" }
+          $env:GALLIUM_DRIVER = "llvmpipe"
           $p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru
           for ($i = 0; $i -lt 60 -and -not (Test-Path "$bro/ind"); $i++) { Start-Sleep 2 }
           Start-Sleep 20
           "LEVER $(-not $p.HasExited) KODE $($p.ExitCode) BRO $(Test-Path "$bro/ind")"
           Get-Process | Where-Object MainWindowTitle | ForEach-Object { "VINDUE $($_.ProcessName): $($_.MainWindowTitle)" }
           Skud 1
-          if (Test-Path "$bro/ind") {
-            "SVAR status: $(Bro @{goer='status'})"
-            "SVAR find: $(Bro @{goer='find'; type='print'; soeg='wall_loops'})"
-            "SVAR laast: $(Bro @{goer='indstil'; type='print'; vaerdier=@{post_process='x'}})"
-            "SVAR indstil: $(Bro @{goer='indstil'; type='print'; vaerdier=@{wall_loops=4}})"
-          }
+          function Vis($n, $s) { if ($s.Length -gt 1500) { $s = $s.Substring(0, 1500) }; "SVAR ${n}: $s" }
+          Vis status (Bro @{goer='status'})
+          Vis profiler (Bro @{goer='profiler'; type='print'})
+          Vis laast (Bro @{goer='indstil'; type='print'; vaerdier=@{post_process='x'}})
+          Vis aabn (Bro @{goer='aabn'; fil='C:\geotest\terning.stl'} 90)
           Skud 2
-          Get-ChildItem "$env:APPDATA/GeoSlicer/log" -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { "LOG $($_.Name) $($_.Length)" }
+          Vis indstil (Bro @{goer='indstil'; type='print'; vaerdier=@{wall_loops=4}})
+          Vis beregn (Bro @{goer='beregn'})
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 3; $r = Bro @{goer='status'}; if ($r -match '"beregnet":true' -or $r -match 'INTET') { break } }
+          Vis beregnet $r
+          Skud 3
+          Vis gem (Bro @{goer='gem'; fil='C:\geotest\terning.gcode.3mf'} 60)
+          Get-ChildItem C:/geotest | ForEach-Object { "FIL $($_.Name) $($_.Length)" }
+          "LEVER $(-not $p.HasExited)"
+          Get-ChildItem "$env:APPDATA/GeoSlicer" -ErrorAction SilentlyContinue | ForEach-Object { "DATA $($_.Name)" }
+          Get-ChildItem "$env:APPDATA/GeoSlicer/log" -ErrorAction SilentlyContinue | Sort-Object Length | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 | ForEach-Object { "LOG " + $_.Substring(0, [Math]::Min(300, $_.Length)) } }
