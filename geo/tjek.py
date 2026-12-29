@@ -56,6 +56,8 @@ def read(name, path):
             x, y, z = nx, ny, nz
     spread = [max(k) - min(k) if k else 0 for k in layers]
     print("SVAR %s: lag %d, buede lag %d, mest z-forskel i et lag %.2f, stejleste %.1f grader, for lavt %d" % (name, len(layers), sum(v > 0.05 for v in spread), max(spread or [0]), math.degrees(math.atan(steep)), low))
+    bent = [i + 1 for i, v in enumerate(spread) if v > 0.05]
+    print("SVAR %s: foerste buede lag %s, sidste %s, G-linjer %d" % (name, bent[:1], bent[-1:], sum(v.startswith(("G1 ", "G2 ", "G3 ")) for v in g)))
     print("SVAR %s: plastik %.1f mm, T-linjer %d, %s" % (name, total, sum(bool(re.match(r"T[0-3]\b", v)) for v in g), {k: round(v) for k, v in amount.items()}))
     for key in ("total filament weight", "axis_mode", "enable_prime_tower", "flush_into_infill", "total filament change", "spiral_mode"):
         print("SVAR %s: %s" % (name, [v[:200] for v in g if key in v][:1]))

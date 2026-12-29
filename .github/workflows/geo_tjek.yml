@@ -48,6 +48,7 @@ jobs:
           $k = [ordered]@{ header = "Geo Slicer"; app = [ordered]@{ language = "en"; region = "Others"; sync_system_preset = $false; show_hints = $false; show_splash_screen = $false; firstguide = @{}; filament_presets = @("Bambu PLA Basic @BBL A2L 0.4 nozzle", "Bambu PLA Basic @BBL A2L 0.4 nozzle") }; presets = [ordered]@{ printer = "Bambu Lab A2L 0.4 nozzle"; process = "0.20mm Standard @BBL A2L"; print = "0.20mm Standard @BBL A2L"; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle", "Bambu PLA Basic @BBL A2L 0.4 nozzle") }; filaments = @("Bambu PLA Basic @BBL A2L 0.4 nozzle"); models = @(@{ vendor = "BBL"; model = "Bambu Lab A2L"; nozzle_diameter = '"0.4"' }) }
           $k.app.Remove("firstguide")
           [IO.File]::WriteAllText("$d/BambuStudio.conf", ($k | ConvertTo-Json -Depth 6) + "`n# MD5 checksum x`n")
+          Copy-Item "$d/BambuStudio.conf" geo-start.conf
           New-Item -ItemType Directory -Force C:/geotest | Out-Null
           $p = @(@(0,0,0),@(20,0,0),@(20,20,0),@(0,20,0),@(0,0,20),@(20,0,20),@(20,20,20),@(0,20,20))
           $t = "0 2 1 0 3 2 4 5 6 4 6 7 0 1 5 0 5 4 1 2 6 1 6 5 2 3 7 2 7 6 3 0 4 3 4 7".Split(" ")
@@ -56,6 +57,8 @@ jobs:
           python geo/tjek.py lav
       - name: Start og styr
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           function Skud($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size); $s = New-Object IO.MemoryStream; $m.Save($s, [Drawing.Imaging.ImageFormat]::Jpeg); $t = [Convert]::ToBase64String($s.ToArray()); "BILLEDE $n START"; for ($i = 0; $i -lt $t.Length; $i += 4000) { "B64:" + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }; "BILLEDE $n SLUT" }
@@ -82,12 +85,19 @@ jobs:
           function Slut { Get-ChildItem $env:TEMP -Directory | ForEach-Object { "DATA temp $($_.Name)" }; "LEVER $(-not $p.HasExited)"; if ($p.HasExited) { "SVAR kode $($p.ExitCode)"; Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "SVAR crash $($_.Message -replace '\s+', ' ')" }; Get-ChildItem "$env:APPDATA/GeoSlicer/log" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 25 | ForEach-Object { "LOG $_" } } } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 3 }
           function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; Remove-Item "$env:TEMP/bamboo_model*", "$env:TEMP/*_model" -Recurse -Force -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
           Slut
-          Frisk dome; Ind dome; Klik 285 552; Start-Sleep 3; Klik 95 672; Start-Sleep 5; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 5; Skud 2; Klik 344 472; Start-Sleep 4; Skud 3; Regn dome; Klik 246 50; Start-Sleep 6; Skud 4
-          Klik 912 50; Start-Sleep 3; Skud 5; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Klik 130 50; Start-Sleep 3
-          Vis fjern (Bro @{goer='fjern'; nr=1}); Start-Sleep 3; Ind box; Start-Sleep 3; "LEVER efter fjern $(-not $p.HasExited)"
-          Saet @{axis_mode='waves'}; Start-Sleep 3; Skud 6; Regn box_grund
-          $nr = 0; foreach ($v in @{axis_start=5}, @{axis_start=0; axis_end=5}, @{axis_end=0; axis_waves=3}, @{axis_waves=0; axis_thickness='10%'}, @{axis_thickness='35%'; axis_step=0.3}) { $nr++; Saet $v; if ($nr -eq 3) { Start-Sleep 3; Skud 7 }; Regn "box_$nr" }
-          Klik 742 50; Start-Sleep 15; Skud 8; Slut
+          Frisk dome; Ind dome; Klik 285 552; Start-Sleep 3; Saet @{axis_mode='auto'}; Start-Sleep 3; [Geo.Mus]::SetCursorPos(200, 680) | Out-Null; 1..4 | ForEach-Object { [Geo.Mus]::mouse_event(0x800, 0, 0, [uint32]4294967176, [IntPtr]::Zero); Start-Sleep -Milliseconds 400 }; Start-Sleep 2; Skud 2; Klik 344 472; Start-Sleep 3; [Geo.Mus]::SetCursorPos(200, 680) | Out-Null; 1..12 | ForEach-Object { [Geo.Mus]::mouse_event(0x800, 0, 0, [uint32]4294967176, [IntPtr]::Zero); Start-Sleep -Milliseconds 400 }; Start-Sleep 2; Skud 3; Regn dome
+          Klik 655 50; Start-Sleep 25; Skud 4; Klik 150 85; Start-Sleep 20; Skud 5; Klik 245 85; Start-Sleep 20; Skud 6
+          $hent = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $hent | Out-Null; Copy-Item C:/geotest/box.stl $hent; (Get-Item "$hent/box.stl").LastWriteTime = Get-Date; Start-Sleep 8; Skud 7; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 8; Skud 8; Vis hentet (Bro @{goer='status'})
+          Vis fjern (Bro @{goer='fjern'; nr=2}); Regn dome2
+          Klik 912 50; Start-Sleep 2; Klik 910 84; Start-Sleep 3; Klik 975 50; Start-Sleep 5; Skud 9; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
+          Klik 912 50; Start-Sleep 2; Klik 910 114; Start-Sleep 3; Klik 975 50; Start-Sleep 5; Skud 10; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2
+          gh release download --repo bambulab/BambuStudio --pattern "*win*.exe" --dir rigtig; $i = Get-ChildItem rigtig -Filter *.exe | Select-Object -First 1; "DATA hentet $($i.Name) $($i.Length) $((Get-AuthenticodeSignature $i.FullName).SignerCertificate.Subject)"
+          $q = Start-Process $i.FullName -ArgumentList "/S" -PassThru; $q.WaitForExit(400000) | Out-Null; "DATA installeret $($q.HasExited) $($q.ExitCode)"
+          $b = Get-ChildItem "C:/Program Files/Bambu Studio" -Filter bambu-studio.exe -ErrorAction SilentlyContinue; "DATA fundet $($b.FullName) $($b.VersionInfo.FileVersion)"
+          if ($b) { Copy-Item "$env:MAPPE/opengl32.dll", "$env:MAPPE/libgallium_wgl.dll" $b.DirectoryName -Force; $d = "$env:APPDATA/BambuStudio"; New-Item -ItemType Directory -Force "$d/system" | Out-Null; Copy-Item "$($b.DirectoryName)/resources/profiles/BBL*" "$d/system" -Recurse -Force; Copy-Item geo-start.conf "$d/BambuStudio.conf"; Skud 11
+          Klik 912 50; Start-Sleep 2; Klik 910 84; Start-Sleep 3; Klik 975 50; Start-Sleep 60; Skud 12; Get-ChildItem "$env:APPDATA/GeoSlicer/finished" | ForEach-Object { "DATA faerdig $($_.Name) $($_.Length)" }
+          Get-CimInstance Win32_Process -Filter "Name='bambu-studio.exe'" | ForEach-Object { "DATA start $($_.CommandLine)" }; Start-Sleep 20; Skud 13 }
+          Slut
           New-Item film/stop -Force | Out-Null; Start-Sleep 3; "DATA film $((Get-ChildItem film -Filter *.jpg).Count)"
       - name: Film
         shell: pwsh
