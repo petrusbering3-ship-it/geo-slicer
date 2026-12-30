@@ -16,7 +16,7 @@ jobs:
           sparse-checkout: geo
       - uses: actions/download-artifact@v5
         with:
-          run-id: 52575033594
+          run-id: 52625230609
           github-token: ${{ github.token }}
           path: hent
       - name: Indhold
@@ -85,13 +85,23 @@ jobs:
           function Slut { Get-ChildItem $env:TEMP -Directory | ForEach-Object { "DATA temp $($_.Name)" }; "LEVER $(-not $p.HasExited)"; if ($p.HasExited) { "SVAR kode $($p.ExitCode)"; Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "SVAR crash $($_.Message -replace '\s+', ' ')" }; Get-ChildItem "$env:APPDATA/GeoSlicer/log" | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 25 | ForEach-Object { "LOG $_" } } } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 3 }
           function Frisk($n) { "SVAR ---- $n"; Remove-Item "$bro/ind/*", "$bro/ud/*" -ErrorAction SilentlyContinue; Remove-Item "$env:TEMP/bamboo_model*", "$env:TEMP/*_model" -Recurse -Force -ErrorAction SilentlyContinue; $script:p = Start-Process "$env:MAPPE/geo-slicer.exe" -PassThru; Start-Sleep 30; Klik 130 50; Start-Sleep 4; Vis "$n start" (Bro @{goer='status'}) }
           Slut
-          Frisk dome; Ind dome; Regn flad; Saet @{axis_mode='auto'}; Regn dome; Slut
-          python geo/tjek.py linje C:/geotest/dome.gcode.3mf C:/geotest/medlinje.gcode.3mf
+          function Prints { $f = "$env:APPDATA/GeoSlicer/prints"; Get-ChildItem $f -ErrorAction SilentlyContinue | ForEach-Object { "DATA prints $($_.Name) $($_.Length)" }; if (Test-Path "$f/prints.json") { "SVAR liste " + ((Get-Content "$f/prints.json" -Raw) -replace '\s+', ' ') } }
+          function Tast($k) { [Windows.Forms.SendKeys]::SendWait($k); Start-Sleep 2 }
+          Frisk dome; Skud 2; Ind dome; Start-Sleep 3; Skud 3; Klik 965 50; Start-Sleep 5; Skud 4; Tast '{ESC}'
+          $h = "HKCU:/Software/Classes/bambu-connect"; New-Item "$h/shell/open/command" -Force | Out-Null; Set-ItemProperty $h "(default)" "URL:bambu-connect"; Set-ItemProperty $h "URL Protocol" ""; [IO.File]::WriteAllText("C:/geotest/modtag.cmd", "@echo %* >> C:\geotest\modtaget.txt`r`n"); Set-ItemProperty "$h/shell/open/command" "(default)" 'C:\geotest\modtag.cmd "%1"'
+          Klik 965 50; Start-Sleep 60; Skud 5; "SVAR connect fik $(Get-Content C:/geotest/modtaget.txt -ErrorAction SilentlyContinue)"; Prints
+          Klik 965 50; Start-Sleep 8; "SVAR igen $((Get-Content C:/geotest/modtaget.txt -ErrorAction SilentlyContinue).Count)"; Prints
+          Klik 880 50; Start-Sleep 2; Skud 6; Klik 930 114; Start-Sleep 3; Klik 965 50; Start-Sleep 5; Skud 7
+          Klik 130 50; Start-Sleep 3; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind table; Start-Sleep 3; Klik 965 50; Start-Sleep 60; Skud 8; Tast '{ESC}'; Prints
+          Klik 965 50; Start-Sleep 5; Tast '{ENTER}'; Start-Sleep 8; Skud 9; Prints
+          Klik 700 50; Start-Sleep 12; Skud 10; Slut
+          Frisk box; Klik 700 50; Start-Sleep 10; Skud 11; Klik 130 50; Start-Sleep 3; Ind dome; Regn dome1; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind box; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind dome; Saet @{axis_mode='auto'}; Regn dome2
           gh release view --repo bambulab/BambuStudio --json tagName,assets --jq '.tagName,.assets[].name' 2>&1 | ForEach-Object { "DATA udgave $_" }; gh release download --repo bambulab/BambuStudio --pattern "*.exe" --dir rigtig 2>&1 | ForEach-Object { "DATA gh $_" }; $i = Get-ChildItem rigtig -Filter *.exe | Select-Object -First 1; "DATA hentet $($i.Name) $($i.Length) $((Get-AuthenticodeSignature $i.FullName).SignerCertificate.Subject)"
           $q = Start-Process $i.FullName -ArgumentList "/S" -PassThru; $q.WaitForExit(400000) | Out-Null; "DATA installeret $($q.HasExited) $($q.ExitCode)"
           $b = Get-ChildItem "C:/Program Files/Bambu Studio" -Filter bambu-studio.exe -ErrorAction SilentlyContinue; "DATA fundet $($b.FullName) $($b.VersionInfo.FileVersion)"
-          if ($b) { Copy-Item "$env:MAPPE/opengl32.dll", "$env:MAPPE/libgallium_wgl.dll" $b.DirectoryName -Force; $d = "$env:APPDATA/BambuStudio"; New-Item -ItemType Directory -Force "$d/system" | Out-Null; Copy-Item "$($b.DirectoryName)/resources/profiles/BBL*" "$d/system" -Recurse -Force; Copy-Item geo-start.conf "$d/BambuStudio.conf"
-          $nr = 1; foreach ($f in "flad", "dome", "medlinje") { $nr++; $r = Start-Process $b.FullName -ArgumentList "C:\geotest\$f.gcode.3mf" -PassThru; Start-Sleep 60; Skud $nr; Stop-Process -Id $r.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 5 } }
+          if ($b) { Copy-Item "$env:MAPPE/opengl32.dll", "$env:MAPPE/libgallium_wgl.dll" $b.DirectoryName -Force; $d = "$env:APPDATA/BambuStudio"; New-Item -ItemType Directory -Force "$d/system" | Out-Null; Copy-Item "$($b.DirectoryName)/resources/profiles/BBL*" "$d/system" -Recurse -Force; Copy-Item geo-start.conf "$d/BambuStudio.conf"; Klik 880 50; Start-Sleep 2; Klik 930 144; Start-Sleep 3; Klik 965 50; Start-Sleep 70; Skud 12; Get-ChildItem "$env:APPDATA/GeoSlicer/prints" | ForEach-Object { "DATA faerdig $($_.Name) $($_.Length)" }
+          Get-CimInstance Win32_Process -Filter "Name='bambu-studio.exe'" | ForEach-Object { "DATA start $($_.CommandLine)" }; Start-Sleep 20; Skud 13 }
+          Slut
           New-Item film/stop -Force | Out-Null; Start-Sleep 3; "DATA film $((Get-ChildItem film -Filter *.jpg).Count)"
       - name: Film
         shell: pwsh
