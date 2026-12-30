@@ -28,6 +28,11 @@ public:
     // Slices the plate if that is needed, checks it and hands it on.
     void start(GeoTarget target);
 
+    // For the connector: hands on a plate that is sliced already, and never opens a dialog.
+    // With warnings it only does so if they have been accepted. Throws with a reason if it cannot be done.
+    nlohmann::json hand_on(const std::string &where, bool accept_warnings);
+    nlohmann::json list() const { return {{"prints", m_prints}, {"queue", m_queue}}; }
+
 private:
     void        open();
     void        on_message(wxWebViewEvent &evt);

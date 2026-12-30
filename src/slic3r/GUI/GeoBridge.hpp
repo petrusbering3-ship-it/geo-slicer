@@ -12,7 +12,8 @@ namespace Slic3r { namespace GUI {
 
 // Lets the Geo Slicer connector for Claude steer this window.
 // Requests are JSON files in <data dir>/geo-bro/ind, answers are written to <data dir>/geo-bro/ud.
-// There is no network port, and there is no command that starts a print or sends a file to a printer.
+// There is no network port, and there is no command that starts a print. A finished print can be opened
+// in Bambu Connect or Bambu Studio, where the user starts it.
 class GeoBridge : public wxEvtHandler
 {
 public:

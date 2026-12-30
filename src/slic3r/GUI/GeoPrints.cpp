@@ -8,6 +8,7 @@
 
 #ifdef _WIN32
 #include <Windows.h>
+#include <shellapi.h>
 #endif
 
 #include <boost/beast/core/detail/base64.hpp>
@@ -89,6 +90,16 @@ static bool bambu_connect_installed()
     return true;
 }
 
+// wxWidgets writes the link in a different way (import-file/?path=), so Windows gets it exactly as Bambu Lab describes it.
+static bool open_link(const wxString &link)
+{
+#ifdef _WIN32
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", link.wc_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+#else
+    return wxLaunchDefaultBrowser(link);
+#endif
+}
+
 // The real Bambu Studio on this computer, or an empty path.
 static fs::path find_bambu_studio()
 {
@@ -162,7 +173,7 @@ static std::vector<wxString> check_plate(PartPlate &plate)
         return out;
     const auto add_all = [&add](const PrintStateBase::StateWithWarnings &state) {
         for (const PrintStateBase::Warning &warning : state.warnings)
-            if (warning.current && warning.message_id != int(PrintStateBase::SlicingInfillHighAccelNoise))
+            if (warning.current && warning.message_id != int(PrintStateBase::SlicingInfillHighAccelNoise) && warning.message_id != int(PrintStateBase::SlicingAxisResult))
                 add(_(from_u8(warning.message)));
     };
     for (int step = 0; step < int(psCount); ++step)
@@ -388,6 +399,43 @@ void GeoPrints::finish()
     done();
 }
 
+json GeoPrints::hand_on(const std::string &where, bool accept_warnings)
+{
+    Plater    *plater = wxGetApp().plater();
+    PartPlate *plate  = plater->get_partplate_list().get_curr_plate();
+    GeoTarget  target = where == "connect" ? GeoTarget::Connect : where == "studio" ? GeoTarget::Studio : where == "koe" ? GeoTarget::Queue : installed_program();
+    if (m_busy || m_timer.IsRunning())
+        throw std::runtime_error("The Prints tab is busy with another print, or a question is open on the screen");
+    if (target == GeoTarget::Auto || (target == GeoTarget::Connect && !bambu_connect_installed()) || (target == GeoTarget::Studio && find_bambu_studio().empty()))
+        throw std::runtime_error("Bambu Connect or Bambu Studio was not found on this computer");
+    if (plater->only_gcode_mode() || plater->using_exported_file())
+        throw std::runtime_error("This file is already sliced");
+    plater->apply_background_progress();
+    if (plate == nullptr || !plate->is_slice_result_ready_for_export())
+        throw std::runtime_error("The plate is not sliced, or part of the print is outside the plate");
+    json warnings = json::array();
+    for (const wxString &warning : check_plate(*plate))
+        warnings.push_back(into_u8(warning));
+    json out = {{"advarsler", warnings}, {"sendt", false}, {"til", target == GeoTarget::Queue ? std::string("the queue") : into_u8(program_name(target))}};
+    if (!warnings.empty() && !accept_warnings)
+        return out;
+    m_plate              = plater->get_partplate_list().get_curr_plate_index();
+    m_busy               = true;
+    const std::string id = store();
+    if (!id.empty()) {
+        if (target == GeoTarget::Queue) {
+            m_queue.push_back(id);
+            out["sendt"] = true;
+        } else
+            out["sendt"] = send(id, target);
+        out["id"] = id;
+        save();
+        refresh();
+    }
+    m_busy = false;
+    return out;
+}
+
 // The small picture of the plate that is inside the finished file.
 static wxImage read_picture(const fs::path &file, int plate)
 {
@@ -470,7 +518,7 @@ bool GeoPrints::send(const std::string &id, GeoTarget target)
     if (target == GeoTarget::Studio)
         ok = wxExecute("\"" + wxString(find_bambu_studio().wstring()) + "\" \"" + wxString(file.wstring()) + "\"", wxEXEC_ASYNC) != 0;
     else
-        ok = wxLaunchDefaultBrowser(from_u8("bambu-connect://import-file?path=" + Http::url_encode(to_text(file)) + "&name=" + Http::url_encode((*print)["name"].get<std::string>()) + "&version=1.0.0"));
+        ok = open_link(from_u8("bambu-connect://import-file?path=" + Http::url_encode(to_text(file)) + "&name=" + Http::url_encode((*print)["name"].get<std::string>()) + "&version=1.0.0"));
     if (!ok) {
         show(wxString::Format(_L("%s could not be started."), program_name(target)), wxOK | wxICON_ERROR);
         return false;

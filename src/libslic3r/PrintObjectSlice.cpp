@@ -2195,7 +2195,8 @@ void PrintObject::slice_volumes(long long *region_split_ms_out, long long *mm_se
         m_axis_field = AxisField::detect(whole, axis);
         BOOST_LOG_TRIVIAL(info) << "Axis: " << m_axis_field->reason() << " bend " << m_axis_field->bend() << " angle " << m_axis_field->angle() << " gain " << m_axis_field->gain();
         if (const std::string message = axis_result_message(axis, *m_axis_field); !message.empty())
-            this->active_step_add_warning(PrintStateBase::WarningLevel::NON_CRITICAL, message);
+            this->active_step_add_warning(PrintStateBase::WarningLevel::NON_CRITICAL, message,
+                                          axis.mode == AxisSettings::Auto ? PrintStateBase::SlicingAxisResult : PrintStateBase::SlicingDefaultNotification);
         throw_on_cancel_callback();
     }
     if (!slice_zs.empty()) {

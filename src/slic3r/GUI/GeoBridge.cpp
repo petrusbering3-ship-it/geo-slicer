@@ -1,4 +1,5 @@
 #include "GeoBridge.hpp"
+#include "GeoPrints.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -275,8 +276,14 @@ json GeoBridge::handle(const json &req)
         return find_config(req);
     if (what == "profiler")
         return list_presets(req);
+    GeoPrints *prints = wxGetApp().mainframe->geo_prints();
+    if (what == "prints" && prints != nullptr)
+        return prints->list();
     if (plater->is_background_process_slicing())
         throw std::runtime_error("The program is slicing. Wait until it is done.");
+    // Opens the finished print in Bambu Lab's program or puts it in the queue. The user starts it there.
+    if (what == "print" && prints != nullptr)
+        return prints->hand_on(req.value("med", std::string()), req.value("advarsler_ok", false));
 
     if (what == "aabn") {
         const fs::path file = to_path(req.value("fil", std::string()));

@@ -66,7 +66,8 @@ public:
         SlicingGcodeOverlap,
         SlicingSupportIncomplete,
         SlicingSupportIncompleteOnBuildPlate,
-        SlicingInfillHighAccelNoise
+        SlicingInfillHighAccelNoise,
+        SlicingAxisResult                  // Geo Slicer: what auto detect chose, nothing to worry about
     };
 
     typedef size_t TimeStamp;
