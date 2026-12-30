@@ -87,15 +87,15 @@ jobs:
           Slut
           function Prints { $f = "$env:APPDATA/GeoSlicer/prints"; Get-ChildItem $f -ErrorAction SilentlyContinue | ForEach-Object { "DATA prints $($_.Name) $($_.Length)" }; if (Test-Path "$f/prints.json") { "SVAR liste " + ((Get-Content "$f/prints.json" -Raw) -replace '\s+', ' ') } }
           function Tast($k) { [Windows.Forms.SendKeys]::SendWait($k); Start-Sleep 2 }
-          Frisk dome; Skud 2; Ind dome; Start-Sleep 3; Skud 3; Klik 965 50; Start-Sleep 5; Skud 4; Tast '{ESC}'
+          Frisk dome; Ind dome; Start-Sleep 3
           $h = "HKCU:/Software/Classes/bambu-connect"; New-Item "$h/shell/open/command" -Force | Out-Null; Set-ItemProperty $h "(default)" "URL:bambu-connect"; Set-ItemProperty $h "URL Protocol" ""; [IO.File]::WriteAllText("C:/geotest/modtag.cmd", "@echo %* >> C:\geotest\modtaget.txt`r`n"); Set-ItemProperty "$h/shell/open/command" "(default)" 'C:\geotest\modtag.cmd "%1"'
-          Klik 965 50; Start-Sleep 60; Skud 5; "SVAR connect fik $(Get-Content C:/geotest/modtaget.txt -ErrorAction SilentlyContinue)"; Prints
-          Klik 965 50; Start-Sleep 8; "SVAR igen $((Get-Content C:/geotest/modtaget.txt -ErrorAction SilentlyContinue).Count)"; Prints
-          Klik 880 50; Start-Sleep 2; Skud 6; Klik 930 114; Start-Sleep 3; Klik 965 50; Start-Sleep 5; Skud 7
-          Klik 130 50; Start-Sleep 3; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind table; Start-Sleep 3; Klik 965 50; Start-Sleep 60; Skud 8; Tast '{ESC}'; Prints
-          Klik 965 50; Start-Sleep 5; Tast '{ENTER}'; Start-Sleep 8; Skud 9; Prints
-          Klik 700 50; Start-Sleep 12; Skud 10; Slut
-          Frisk box; Klik 700 50; Start-Sleep 10; Skud 11; Klik 130 50; Start-Sleep 3; Ind dome; Regn dome1; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind box; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind dome; Saet @{axis_mode='auto'}; Regn dome2
+          Klik 965 50; Start-Sleep 50
+          Klik 880 50; Start-Sleep 2; Klik 930 114; Start-Sleep 3; Klik 965 50; Start-Sleep 5
+          Klik 130 50; Start-Sleep 3; Vis fjern (Bro @{goer='fjern'; nr=1}); Ind box; Saet @{axis_mode='waves'}; Start-Sleep 3; Klik 965 50; Start-Sleep 50; Skud 2; Prints
+          Klik 645 50; Start-Sleep 12; Skud 3; Klik 850 228; Start-Sleep 3; Skud 4; "SVAR efter move up"; Prints
+          Klik 915 107; Start-Sleep 4; Skud 5; Tast '{ENTER}'; Start-Sleep 5; Skud 6; "SVAR efter next $(Get-Content C:/geotest/modtaget.txt)"; Prints
+          Klik 940 167; Start-Sleep 3; Skud 7; Prints; Slut
+          Frisk box; Klik 645 50; Start-Sleep 10; Skud 8; Klik 130 50; Start-Sleep 3; Ind dome; Saet @{axis_mode='auto'}
           gh release view --repo bambulab/BambuStudio --json tagName,assets --jq '.tagName,.assets[].name' 2>&1 | ForEach-Object { "DATA udgave $_" }; gh release download --repo bambulab/BambuStudio --pattern "*.exe" --dir rigtig 2>&1 | ForEach-Object { "DATA gh $_" }; $i = Get-ChildItem rigtig -Filter *.exe | Select-Object -First 1; "DATA hentet $($i.Name) $($i.Length) $((Get-AuthenticodeSignature $i.FullName).SignerCertificate.Subject)"
           $q = Start-Process $i.FullName -ArgumentList "/S" -PassThru; $q.WaitForExit(400000) | Out-Null; "DATA installeret $($q.HasExited) $($q.ExitCode)"
           $b = Get-ChildItem "C:/Program Files/Bambu Studio" -Filter bambu-studio.exe -ErrorAction SilentlyContinue; "DATA fundet $($b.FullName) $($b.VersionInfo.FileVersion)"
